@@ -74,8 +74,9 @@ Sign in with demo administrator `test` / `tester123`. Users are loaded from
 cookies, expire after 8 hours, and are revoked by logout or an API restart. Only administrators
 create and label albums. All album/photo/collage access is scoped to the authenticated account.
 
+Anyone can sign up for a regular account. Email addresses are used for sign-in, not verified.
 The seed account is for demonstrations only: change its credentials before public deployment.
-There is no registration or user-management UI. Provision users manually with a unique `id`,
+There is no user-management UI. Provision administrators manually with a unique `id`,
 `username`, `role` (`admin` or `user`), a random 16-byte hexadecimal `salt`, and a 64-byte
 hexadecimal `passwordHash` produced by Node's `scrypt(password, salt, 64)` defaults.
 Existing plaintext user files must be migrated before starting this version; invalid files fail closed.
@@ -91,7 +92,9 @@ On `main` pushes, CI triggers the Render staging deploy hooks after all tests pa
 approving the `production` job, check that both staging services are healthy at the tested
 commit and that it is still the latest commit on `main`. A successful hook only submits the
 deployment. Disable Render auto-deploy for these services so it cannot bypass CI or production
-approval, and keep backend data on persistent storage.
+approval. Set `SMARTALBUM_DATA_DIR` to the backend's persistent disk mount. Migrate existing
+albums, users, photos, collages, and uploads to that directory before switching. On an empty disk
+the server copies the bundled album and user seeds once; it never overwrites existing stores.
 
 ## 5. Run checks
 

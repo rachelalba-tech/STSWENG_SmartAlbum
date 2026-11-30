@@ -1,6 +1,9 @@
+import { applyGrading, isNeutral } from "./colorGrading.ts"
+import type { ColorGrading } from "./colorGrading.ts"
+
 export const API_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "")
 
-export type User = { id: string; username: string; role: "admin" | "user" }
+export type User = { id: string; username: string; role: "admin" | "user"; name?: string }
 
 export async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> {
   const res = await fetch(url, { ...init, credentials: "include" })
@@ -12,7 +15,7 @@ function parseUser(value: unknown): User | null {
   if (typeof value !== "object" || value === null) return null
   const user = value as Record<string, unknown>
   return typeof user.id === "string" && user.id !== "" && typeof user.username === "string" &&
-    (user.role === "admin" || user.role === "user") ? { id: user.id, username: user.username, role: user.role } : null
+    (user.role === "admin" || user.role === "user") ? { id: user.id, username: user.username, role: user.role, ...(typeof user.name === "string" && user.name !== "" ? { name: user.name } : {}) } : null
 }
 
 export async function login(username: string, password: string): Promise<User> {
@@ -25,6 +28,26 @@ export async function login(username: string, password: string): Promise<User> {
   const user = parseUser(await res.json())
   if (!user) throw new Error("Could not sign in: unexpected response")
   return user
+}
+
+export async function signUp(name: string, email: string, password: string): Promise<void> {
+  const res = await apiFetch(`${API_URL}/api/signup`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, email, password }),
+  })
+  if (res.status === 409) throw new Error("An account with this email already exists. Sign in instead.")
+  if (res.status === 429) throw new Error("Too many attempts. Wait one minute and try again.")
+  if (res.status === 400) {
+    let message = "Check your details and try again."
+    try {
+      const body: unknown = await res.json()
+      const error = typeof body === "object" && body !== null ? (body as { error?: unknown }).error : undefined
+      if (typeof error === "string" && error) message = error.charAt(0).toUpperCase() + error.slice(1) + "."
+    } catch {
+      // Keep the generic message when the server sends no JSON body.
+    }
+    throw new Error(message)
+  }
+  if (!res.ok) throw new Error("Could not create your account. Try again.")
 }
 
 export async function fetchSession(): Promise<User | null> {
@@ -355,5 +378,54 @@ export async function saveRotatedPhoto(photo: Photo, degrees: number): Promise<P
   if (!res.ok) throw new Error(`Could not save the rotated photo (${res.status})`)
   const saved = parsePhoto(await res.json())
   if (!saved) throw new Error("Could not save the rotated photo: unexpected response")
+  return saved
+}
+
+export async function gradeImageBlob(source: Blob, grading: ColorGrading): Promise<Blob> {
+  if (isNeutral(grading)) return source
+  if (!await canSaveRotation(source)) throw new Error("Only static JPEG, PNG, and WebP photos can be saved after color grading.")
+  const decoded = await decodeImageBlob(source)
+  try {
+    const canvas = document.createElement("canvas")
+    canvas.width = decoded.width
+    canvas.height = decoded.height
+    const ctx = canvas.getContext("2d", { willReadFrequently: true })
+    if (!ctx) throw new Error("Could not color grade the photo")
+    ctx.drawImage(decoded.source, 0, 0)
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    applyGrading(pixels.data, grading)
+    ctx.putImageData(pixels, 0, 0)
+    const preferredType = source.type
+    const encode = (mime: string, quality?: number) =>
+      new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, quality))
+    let blob = await encode(preferredType, preferredType === "image/png" ? undefined : 0.92)
+    if (!blob && preferredType !== "image/png") blob = await encode("image/png")
+    if (!blob) throw new Error("Could not color grade the photo")
+    return blob
+  } finally {
+    decoded.close()
+  }
+}
+
+// Same replace-image endpoint as rotation: the server swaps the file for every album copy and returns the photo.
+export async function saveGradedPhoto(photo: Photo, grading: ColorGrading): Promise<Photo> {
+  const original = await apiFetch(photo.src)
+  if (original.status === 404) throw new Error("The photo changed. Reload before editing again.")
+  if (!original.ok) throw new Error("Could not load the photo to color grade it")
+  const graded = await gradeImageBlob(await original.blob(), grading)
+  const contentType = graded.type || "image/png"
+  const res = await apiFetch(`${API_URL}/api/photos/${encodeURIComponent(photo.id)}/image`, {
+    method: "PUT",
+    headers: {
+      "content-type": contentType,
+      "x-original-image": new URL(photo.src, window.location.href).pathname,
+    },
+    body: graded,
+  })
+  if (res.status === 413) throw new Error("The color-graded photo is too large to save (10 MB limit)")
+  if (res.status === 409) throw new Error("The photo changed. Reload before editing again.")
+  if (!res.ok) throw new Error(`Could not save the color-graded photo (${res.status})`)
+  const saved = parsePhoto(await res.json())
+  if (!saved) throw new Error("Could not save the color-graded photo: unexpected response")
   return saved
 }
