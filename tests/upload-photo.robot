@@ -59,6 +59,34 @@ Rotate An Uploaded Photo And Persist The Result
     ${rotated}=    Execute Javascript    const i = document.querySelector('.pg-photo'); return [i.naturalHeight, i.naturalWidth];
     Should Be Equal    ${rotated}    ${original}
 
+Crop An Album Photo And Persist The Trim
+    [Tags]    US-16
+    ${album}=    Unique Album Name
+    Create Album    ${album}
+    Go To Upload Page    ${album}
+    Select Photo File    sample.jpg
+    Upload Queued Photos    1
+    Go To Albums Page
+    Open Album    ${album}
+    Click Button    css:.pg-tile
+    Wait Until Keyword Succeeds    10s    200ms    Photo Is Decoded
+    ${original}=    Execute Javascript    return document.querySelector('.pg-photo').naturalWidth;
+    Click Button    xpath://button[normalize-space()='Crop photo']
+    ${slider}=    Set Variable    css:.crop-editor input[type="range"]
+    Wait Until Element Is Enabled    ${slider}
+    Press Keys    ${slider}    PAGE_UP
+    ${trim}=    Get Element Attribute    ${slider}    value
+    Should Be True    int($trim) > 0
+    Click Button    xpath://button[normalize-space()='Save crop']
+    Wait Until Element Is Not Visible    css:.crop-editor
+    Reload Page
+    Wait Until Element Is Visible    css:.pg-tile
+    Click Button    css:.pg-tile
+    Wait Until Keyword Succeeds    10s    200ms    Photo Is Decoded
+    ${cropped}=    Execute Javascript    return document.querySelector('.pg-photo').naturalWidth;
+    ${expected}=    Evaluate    $original - $original * int($trim) // 100
+    Should Be Equal As Integers    ${cropped}    ${expected}
+
 Non Image File Is Rejected
     [Tags]    US-9    TC-04
     ${album}=    Unique Album Name

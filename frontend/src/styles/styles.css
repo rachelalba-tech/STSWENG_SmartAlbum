@@ -432,6 +432,12 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .pg-caption { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .photo-details-form { display: grid; gap: 8px; width: min(100%, 480px); text-align: left; }
 .photo-details-form label { display: grid; gap: 4px; }
+.crop-editor { width: min(100%, 520px); }
+.crop-preview { position: relative; overflow: hidden; width: fit-content; max-width: 100%; margin: 0 auto; }
+.crop-preview img { display: block; max-width: 100%; max-height: 420px; }
+.crop-preview span { position: absolute; box-shadow: 0 0 0 1000px rgb(0 0 0 / 60%); border: 2px solid white; }
+.crop-editor fieldset { display: grid; gap: 8px; text-align: left; }
+.crop-editor label { display: grid; grid-template-columns: 90px 1fr 40px; gap: 8px; align-items: center; }
 .pg-single-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pg-single-album { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .pg-stage {
