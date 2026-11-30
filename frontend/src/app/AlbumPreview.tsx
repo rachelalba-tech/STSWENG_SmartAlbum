@@ -165,6 +165,8 @@ function SavedCollagePreview({ collage, photos }: { collage: SavedCollage; photo
             <select id={formatId} value={format} onChange={(event) => setFormat(event.target.value as ExportFormat)} disabled={exporting}>
               <option value="png">PNG</option>
               <option value="jpeg">JPEG</option>
+              <option value="pdf">PDF</option>
+              <option value="html">Webpage (HTML)</option>
             </select>
             <button type="button" onClick={exportCollage} disabled={!canExport}>
               {exporting ? "Preparing…" : `Download ${format.toUpperCase()}`}

@@ -181,11 +181,13 @@ Planned parts (from `PROPOSAL.md`): web front end, back-end server, photo analys
   or dragging inside each stage. Missing photos, failed image loads and unavailable layouts block
   export and show errors/retry controls; photo/collage API loading and failure are distinct states.
   Albums without saved collages retain a clearly labelled photo-list fallback with no export button.
-- **Collage export (US #23):** preview controls download PNG or JPEG, rendered at 2400×2400 by
+- **Collage export (US #23):** preview controls download PNG, JPEG, PDF or a self-contained webpage,
+  rendered at 2400×2400 by
   `collageExport.ts`. After source images load, stage/slot geometry is captured together, retaining
   center-cover crops, borders/gaps and computed slot backgrounds under transparent photos. Exports
   reject incorrect browser MIME fallbacks, CORS taint, image errors and 15-second image-load timeouts.
-  Unit tests cover these cases, preview guards, format controls, links and sanitized download names.
+  PDF generation loads `pdf-lib` only when requested. HTML embeds the rendered image and does not
+  load files or require a session. Unit tests cover preview guards, formats and download names.
 
 ## Commands
 
