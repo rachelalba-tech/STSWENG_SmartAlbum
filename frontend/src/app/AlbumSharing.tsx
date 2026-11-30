@@ -28,6 +28,7 @@ export function AlbumSharing({ albumId }: { albumId: string }) {
     }}>Manage album access</button>
     {open && <>
       <p>Invited accounts can see this album and add their own photos. Each uploader keeps ownership of their originals.</p>
+      <p>Sign-up emails are not verified. Confirm the account with the person before granting access to private photos.</p>
       <form onSubmit={(event) => {
         event.preventDefault()
         if (!pending && username.trim()) void change("POST", username.trim())

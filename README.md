@@ -103,6 +103,8 @@ label albums and use **Manage album access** on an owned album to grant or revok
 an existing username or email. Invited accounts see the album and its photos and can contribute
 their own. An album link alone does not grant access. Revocation does not recall files already
 downloaded; contributions remain in the album until someone detaches them.
+Sign-up email addresses are not verified. Confirm the account with the recipient before granting
+access to private photos.
 
 | Action | Authenticated API | Effect |
 |---|---|---|
