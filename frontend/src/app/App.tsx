@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { addPhotosToAlbum, createAlbum, deleteAlbum, fetchAlbum, fetchAlbums, fetchPhotos, fetchSession, logout, removePhotoFromAlbum, reorderAlbumPhotos, saveRotatedPhoto, updateAlbum } from "./api.ts"
+import { addPhotosToAlbum, createAlbum, deleteAlbum, fetchAlbum, fetchAlbums, fetchPhotos, fetchSession, logout, removePhotoFromAlbum, reorderAlbumPhotos, saveGradedPhoto, saveRotatedPhoto, updateAlbum } from "./api.ts"
 import type { Album, Photo, User } from "./api.ts"
 import { LoginPage } from "./LoginPage.tsx"
 import { AlbumPage } from "./AlbumPage.tsx"
@@ -212,6 +212,11 @@ function AlbumRoute({ id, preview = false, canLabel }: { id: string; preview?: b
               setPhotos((prev) => replaceRotatedPhoto(prev, photo.src, saved))
               setLibrary((prev) => (prev ? replaceRotatedPhoto(prev, photo.src, saved) : prev))
             }}
+            onGrade={async (photo, grading) => {
+              const saved = await saveGradedPhoto(photo, grading)
+              setPhotos((prev) => replaceRotatedPhoto(prev, photo.src, saved))
+              setLibrary((prev) => (prev ? replaceRotatedPhoto(prev, photo.src, saved) : prev))
+            }}
           />
           {photoError && <p>{photoError}</p>}
         </>
@@ -322,6 +327,9 @@ function PhotosRoute() {
     <DuplicatePhotos onPhotosChanged={reloadPhotos} />
     <PhotoGallery photos={photos} albums={albums} onSaveRotation={async (photo, degrees) => {
       const saved = await saveRotatedPhoto(photo, degrees)
+      setPhotos((prev) => (prev ? replaceRotatedPhoto(prev, photo.src, saved) : prev))
+    }} onSaveGrading={async (photo, grading) => {
+      const saved = await saveGradedPhoto(photo, grading)
       setPhotos((prev) => (prev ? replaceRotatedPhoto(prev, photo.src, saved) : prev))
     }} onDelete={async (photoId) => {
       await deletePhoto(photoId)

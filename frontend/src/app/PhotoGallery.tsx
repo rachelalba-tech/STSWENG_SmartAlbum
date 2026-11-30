@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react"
-import { Check, ChevronLeft, ChevronRight, Grid3X3, Maximize2, RotateCcw, RotateCw, Trash2, Undo2 } from "lucide-react"
+import { Check, ChevronLeft, ChevronRight, Grid3X3, Maximize2, RotateCcw, RotateCw, SlidersHorizontal, Trash2, Undo2 } from "lucide-react"
 import "../styles/styles.css"
 import { addPhotosToAlbum, type Album, type Photo } from "./api.ts"
 import { analyzePhoto, type PhotoQuality } from "./photoQuality.ts"
+import { ColorGradingPanel } from "./ColorGradingPanel.tsx"
+import { NEUTRAL_GRADING, gradingMatrixValues, isNeutral } from "./colorGrading.ts"
+import type { ColorGrading, GradingKey } from "./colorGrading.ts"
 
 type GalleryView = "grid" | "single" | "recommendations"
 type PhotoAnalysis = { quality?: PhotoQuality; error?: string }
@@ -17,6 +20,7 @@ type PhotoGalleryProps = {
   onRemove?: (photoId: string) => void
   onDelete?: (photoId: string) => Promise<void>
   onSaveRotation?: (photo: Photo, degrees: number) => Promise<void>
+  onSaveGrading?: (photo: Photo, grading: ColorGrading) => Promise<void>
   busy?: boolean
 }
 
@@ -37,6 +41,7 @@ export function PhotoGallery({
   onRemove,
   onDelete,
   onSaveRotation,
+  onSaveGrading,
   busy = false,
 }: PhotoGalleryProps) {
   const [view, setView] = useState<GalleryView>("grid")
@@ -45,6 +50,11 @@ export function PhotoGallery({
   const [savingRotation, setSavingRotation] = useState(false)
   const [rotationError, setRotationError] = useState<string | null>(null)
   const [rotationSavedId, setRotationSavedId] = useState<string | null>(null)
+  const [gradingOpen, setGradingOpen] = useState(false)
+  const [gradings, setGradings] = useState<Record<string, ColorGrading>>({})
+  const [savingGrading, setSavingGrading] = useState(false)
+  const [gradingError, setGradingError] = useState<string | null>(null)
+  const [gradingSavedId, setGradingSavedId] = useState<string | null>(null)
   const [analysis, setAnalysis] = useState<Record<string, PhotoAnalysis>>({})
   const [analysisLoading, setAnalysisLoading] = useState(false)
   const [retryingPhotoId, setRetryingPhotoId] = useState<string | null>(null)
@@ -64,29 +74,35 @@ export function PhotoGallery({
   const goToIndex = (index: number) => {
     setRotationError(null)
     setRotationSavedId(null)
+    setGradingError(null)
+    setGradingSavedId(null)
     setSelectedIndex(index)
   }
 
   useEffect(() => {
-    if (view !== "single" || savingRotation) return
+    if (view !== "single" || savingRotation || savingGrading) return
 
     const moveWithKeyboard = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName))) return
       if (event.key === "ArrowLeft") {
         setRotationError(null)
         setRotationSavedId(null)
+        setGradingError(null)
+        setGradingSavedId(null)
         setSelectedIndex((current) => Math.max(current - 1, 0))
       }
       if (event.key === "ArrowRight") {
         setRotationError(null)
         setRotationSavedId(null)
+        setGradingError(null)
+        setGradingSavedId(null)
         setSelectedIndex((current) => Math.min(current + 1, photos.length - 1))
       }
     }
 
     window.addEventListener("keydown", moveWithKeyboard)
     return () => window.removeEventListener("keydown", moveWithKeyboard)
-  }, [photos.length, savingRotation, view])
+  }, [photos.length, savingRotation, savingGrading, view])
 
   const openPhoto = (index: number) => {
     goToIndex(index)
@@ -183,9 +199,11 @@ export function PhotoGallery({
   const netDegrees = ((((angle / 90) % 4) + 4) % 4) * 90
   const sideways = netDegrees === 90 || netDegrees === 270
   const hasPendingRotation = netDegrees !== 0
+  const grading = selected ? (gradings[selected.id] ?? NEUTRAL_GRADING) : NEUTRAL_GRADING
+  const hasPendingGrading = !isNeutral(grading)
 
   const rotateSelected = (delta: 90 | -90) => {
-    if (!selected || busy || savingRotation) return
+    if (!selected || busy || savingRotation || hasPendingGrading || savingGrading) return
     setRotationError(null)
     setRotationSavedId(null)
     setRotations((current) => ({ ...current, [selected.id]: (current[selected.id] ?? 0) + delta }))
@@ -222,6 +240,45 @@ export function PhotoGallery({
       setSavingRotation(false)
     }
   }
+  const changeGrading = (key: GradingKey, value: number) => {
+    if (!selected || busy || savingGrading || hasPendingRotation) return
+    setGradingError(null)
+    setGradingSavedId(null)
+    setGradings((current) => ({ ...current, [selected.id]: { ...(current[selected.id] ?? NEUTRAL_GRADING), [key]: value } }))
+  }
+
+  const handleRevertGrading = () => {
+    if (!selected || savingGrading) return
+    setGradingError(null)
+    setGradingSavedId(null)
+    setGradings((current) => {
+      const next = { ...current }
+      delete next[selected.id]
+      return next
+    })
+  }
+
+  const handleSaveGrading = async () => {
+    if (!onSaveGrading || !selected || !hasPendingGrading || busy || savingGrading || hasPendingRotation) return
+    const target = selected
+    setSavingGrading(true)
+    setGradingError(null)
+    setGradingSavedId(null)
+    try {
+      await onSaveGrading(target, grading)
+      setGradings((current) => {
+        const next = { ...current }
+        delete next[target.id]
+        return next
+      })
+      setGradingSavedId(target.id)
+    } catch (err) {
+      setGradingError(err instanceof Error ? err.message : "Could not save the color grading.")
+    } finally {
+      setSavingGrading(false)
+    }
+  }
+
   const selectedAlbumNames = selected && albums !== undefined
     ? (() => {
         const ids = new Set(selected.albumIds ?? (selected.albumId ? [selected.albumId] : []))
@@ -254,7 +311,7 @@ export function PhotoGallery({
               type="button"
               className={`pg-view-button${view === "grid" ? " is-active" : ""}`}
               aria-pressed={view === "grid"}
-              disabled={savingRotation}
+              disabled={savingRotation || savingGrading}
               onClick={() => setView("grid")}
             >
               <Grid3X3 size={17} aria-hidden="true" />
@@ -264,7 +321,7 @@ export function PhotoGallery({
               type="button"
               className={`pg-view-button${view === "single" ? " is-active" : ""}`}
               aria-pressed={view === "single"}
-              disabled={savingRotation}
+              disabled={savingRotation || savingGrading}
               onClick={() => setView("single")}
             >
               <Maximize2 size={17} aria-hidden="true" />
@@ -435,6 +492,12 @@ export function PhotoGallery({
         </>
       ) : (
         <div className="pg-single" aria-live="polite">
+          {/* Live preview: the same color matrix that is applied to the pixels when saving. */}
+          <svg width="0" height="0" aria-hidden="true" focusable="false" style={{ position: "absolute" }}>
+            <filter id="pg-grade-filter" colorInterpolationFilters="sRGB">
+              <feColorMatrix type="matrix" values={gradingMatrixValues(grading)} />
+            </filter>
+          </svg>
           <div className="pg-single-meta">
             <strong className="pg-single-title">{selected.title || `Photo ${safeIndex + 1}`}</strong>
             {albums !== undefined && (
@@ -454,7 +517,7 @@ export function PhotoGallery({
                 className="pg-rotate pg-rotate--ccw"
                 aria-label="Rotate counter-clockwise"
                 title="Rotate counter-clockwise (90°)"
-                disabled={savingRotation || busy}
+                disabled={savingRotation || busy || hasPendingGrading || savingGrading}
                 onClick={() => rotateSelected(-90)}
               >
                 <RotateCcw size={18} aria-hidden="true" />
@@ -464,7 +527,7 @@ export function PhotoGallery({
                 className="pg-rotate pg-rotate--cw"
                 aria-label="Rotate clockwise"
                 title="Rotate clockwise (90°)"
-                disabled={savingRotation || busy}
+                disabled={savingRotation || busy || hasPendingGrading || savingGrading}
                 onClick={() => rotateSelected(90)}
               >
                 <RotateCw size={18} aria-hidden="true" />
@@ -475,7 +538,7 @@ export function PhotoGallery({
               type="button"
               className="pg-arrow"
               aria-label="Previous photo"
-              disabled={safeIndex === 0 || savingRotation}
+              disabled={safeIndex === 0 || savingRotation || savingGrading}
               onClick={() => goToIndex(safeIndex - 1)}
             >
               <ChevronLeft size={26} aria-hidden="true" />
@@ -488,7 +551,7 @@ export function PhotoGallery({
                   className={`pg-photo${sideways ? " is-sideways" : ""}`}
                   src={selected.src}
                   alt={selected.title || `Photo ${safeIndex + 1}`}
-                  style={{ transform: `translate(-50%, -50%) rotate(${angle}deg)` }}
+                  style={{ transform: `translate(-50%, -50%) rotate(${angle}deg)`, filter: hasPendingGrading ? "url(#pg-grade-filter)" : undefined }}
                 />
               </div>
 
@@ -542,14 +605,42 @@ export function PhotoGallery({
               type="button"
               className="pg-arrow"
               aria-label="Next photo"
-              disabled={safeIndex === photos.length - 1 || savingRotation}
+              disabled={safeIndex === photos.length - 1 || savingRotation || savingGrading}
               onClick={() => goToIndex(safeIndex + 1)}
             >
               <ChevronRight size={26} aria-hidden="true" />
             </button>
           </div>
           <p className="pg-keyboard-hint">Use the arrow keys to browse photos</p>
-          {onRemove && <button disabled={busy || savingRotation} onClick={() => onRemove(selected.id)}>Remove {selected.title || "photo"} from album</button>}
+          {onSaveGrading && (
+            <>
+              <button
+                type="button"
+                aria-expanded={gradingOpen}
+                aria-controls="pg-grade-panel"
+                disabled={savingGrading}
+                onClick={() => setGradingOpen((open) => !open)}
+              >
+                <SlidersHorizontal size={15} aria-hidden="true" />
+                Color grading
+              </button>
+              {gradingOpen && (
+                <ColorGradingPanel
+                  id="pg-grade-panel"
+                  grading={grading}
+                  disabled={busy || hasPendingRotation}
+                  disabledReason={hasPendingRotation ? "Save or revert the rotation before grading this photo." : undefined}
+                  saving={savingGrading}
+                  error={gradingError}
+                  saved={gradingSavedId === selected.id}
+                  onChange={changeGrading}
+                  onRevert={handleRevertGrading}
+                  onSave={() => void handleSaveGrading()}
+                />
+              )}
+            </>
+          )}
+          {onRemove && <button disabled={busy || savingRotation || savingGrading} onClick={() => onRemove(selected.id)}>Remove {selected.title || "photo"} from album</button>}
         </div>
       )}
     </section>

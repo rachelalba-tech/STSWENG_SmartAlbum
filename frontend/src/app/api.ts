@@ -1,3 +1,6 @@
+import { applyGrading, isNeutral } from "./colorGrading.ts"
+import type { ColorGrading } from "./colorGrading.ts"
+
 export const API_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "")
 
 export type User = { id: string; username: string; role: "admin" | "user" }
@@ -355,5 +358,54 @@ export async function saveRotatedPhoto(photo: Photo, degrees: number): Promise<P
   if (!res.ok) throw new Error(`Could not save the rotated photo (${res.status})`)
   const saved = parsePhoto(await res.json())
   if (!saved) throw new Error("Could not save the rotated photo: unexpected response")
+  return saved
+}
+
+export async function gradeImageBlob(source: Blob, grading: ColorGrading): Promise<Blob> {
+  if (isNeutral(grading)) return source
+  if (!await canSaveRotation(source)) throw new Error("Only static JPEG, PNG, and WebP photos can be saved after color grading.")
+  const decoded = await decodeImageBlob(source)
+  try {
+    const canvas = document.createElement("canvas")
+    canvas.width = decoded.width
+    canvas.height = decoded.height
+    const ctx = canvas.getContext("2d", { willReadFrequently: true })
+    if (!ctx) throw new Error("Could not color grade the photo")
+    ctx.drawImage(decoded.source, 0, 0)
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    applyGrading(pixels.data, grading)
+    ctx.putImageData(pixels, 0, 0)
+    const preferredType = source.type
+    const encode = (mime: string, quality?: number) =>
+      new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, quality))
+    let blob = await encode(preferredType, preferredType === "image/png" ? undefined : 0.92)
+    if (!blob && preferredType !== "image/png") blob = await encode("image/png")
+    if (!blob) throw new Error("Could not color grade the photo")
+    return blob
+  } finally {
+    decoded.close()
+  }
+}
+
+// Same replace-image endpoint as rotation: the server swaps the file for every album copy and returns the photo.
+export async function saveGradedPhoto(photo: Photo, grading: ColorGrading): Promise<Photo> {
+  const original = await apiFetch(photo.src)
+  if (original.status === 404) throw new Error("The photo changed. Reload before editing again.")
+  if (!original.ok) throw new Error("Could not load the photo to color grade it")
+  const graded = await gradeImageBlob(await original.blob(), grading)
+  const contentType = graded.type || "image/png"
+  const res = await apiFetch(`${API_URL}/api/photos/${encodeURIComponent(photo.id)}/image`, {
+    method: "PUT",
+    headers: {
+      "content-type": contentType,
+      "x-original-image": new URL(photo.src, window.location.href).pathname,
+    },
+    body: graded,
+  })
+  if (res.status === 413) throw new Error("The color-graded photo is too large to save (10 MB limit)")
+  if (res.status === 409) throw new Error("The photo changed. Reload before editing again.")
+  if (!res.ok) throw new Error(`Could not save the color-graded photo (${res.status})`)
+  const saved = parsePhoto(await res.json())
+  if (!saved) throw new Error("Could not save the color-graded photo: unexpected response")
   return saved
 }
