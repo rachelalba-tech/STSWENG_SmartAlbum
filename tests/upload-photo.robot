@@ -59,6 +59,29 @@ Rotate An Uploaded Photo And Persist The Result
     ${rotated}=    Execute Javascript    const i = document.querySelector('.pg-photo'); return [i.naturalHeight, i.naturalWidth];
     Should Be Equal    ${rotated}    ${original}
 
+Album Color Grading Persists Without Changing The Library
+    [Tags]    US-20
+    ${album}=    Unique Album Name
+    Create Album    ${album}
+    Go To Upload Page    ${album}
+    Select Photo File    sample.jpg
+    Upload Queued Photos    1
+    Go To Albums Page
+    Open Album    ${album}
+    Click Button    xpath://button[normalize-space()='Album color grading']
+    Press Keys    id:album-grade-panel-brightness    PAGE_UP
+    Click Button    xpath://button[normalize-space()='Save changes']
+    Wait Until Element Is Not Visible    id:album-grade-panel
+    Reload Page
+    Wait Until Element Is Visible    css:.pg-tile img
+    ${album_filter}=    Execute Javascript    return getComputedStyle(document.querySelector('.pg-tile img')).filter;
+    Should Contain    ${album_filter}    url(
+    ${src}=    Get Element Attribute    css:.pg-tile img    src
+    Click Link    Photos
+    Wait Until Element Is Visible    css:.pg-tile img
+    ${library_filter}=    Execute Javascript    return getComputedStyle([...document.querySelectorAll('.pg-tile img')].find(i => i.src === arguments[0])).filter;    ARGUMENTS    ${src}
+    Should Be Equal    ${library_filter}    none
+
 Non Image File Is Rejected
     [Tags]    US-9    TC-04
     ${album}=    Unique Album Name

@@ -18,6 +18,7 @@ type PhotoGalleryProps = {
   subtitle?: string
   emptyTitle?: string
   emptyDescription?: string
+  albumFilter?: string
   onRemove?: (photoId: string) => void
   onDelete?: (photoId: string) => Promise<void>
   onSaveRotation?: (photo: Photo, degrees: number) => Promise<void>
@@ -40,6 +41,7 @@ export function PhotoGallery({
   subtitle = `${photos.length} uploaded photo${photos.length === 1 ? "" : "s"}`,
   emptyTitle = "No photos yet",
   emptyDescription = "Upload photos and they will appear here.",
+  albumFilter,
   onRemove,
   onDelete,
   onSaveRotation,
@@ -488,6 +490,7 @@ export function PhotoGallery({
               >
                 <img
                   src={photo.thumbnail}
+                  style={{ filter: albumFilter }}
                   alt={photo.title || `Photo ${index + 1}`}
                   loading="lazy"
                 />
@@ -570,7 +573,10 @@ export function PhotoGallery({
                   className={`pg-photo${sideways ? " is-sideways" : ""}`}
                   src={selected.src}
                   alt={selected.title || `Photo ${safeIndex + 1}`}
-                  style={{ transform: `translate(-50%, -50%) rotate(${angle}deg)`, filter: hasPendingGrading ? "url(#pg-grade-filter)" : undefined }}
+                  style={{
+                    transform: `translate(-50%, -50%) rotate(${angle}deg)`,
+                    filter: [hasPendingGrading ? "url(#pg-grade-filter)" : "", albumFilter].filter(Boolean).join(" ") || undefined,
+                  }}
                 />
               </div>
 

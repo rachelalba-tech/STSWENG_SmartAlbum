@@ -1,12 +1,14 @@
 import { useState } from "react"
 import type { Album, Photo } from "./api.ts"
-import type { ColorGrading } from "./colorGrading.ts"
+import { GRADING_CONTROLS, NEUTRAL_GRADING, type ColorGrading } from "./colorGrading.ts"
+import { ColorGradingPanel } from "./ColorGradingPanel.tsx"
+import { useGradingFilter } from "./GradingFilter.tsx"
 import { DuplicatePhotos } from "./DuplicatePhotos.tsx"
 import { LowQualityPhotos } from "./LowQualityPhotos.tsx"
 import { PhotoGallery } from "./PhotoGallery.tsx"
 import { SimilarPhotos } from "./SimilarPhotos.tsx"
 
-export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onReorder, onAdd, onPhotosChanged, onRotate, onGrade, onSaveDetails }: {
+export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onReorder, onAdd, onPhotosChanged, onRotate, onGrade, onSaveDetails, onSaveAlbumGrade }: {
   album: Album
   photos?: Photo[]
   library?: Photo[] | null
@@ -18,6 +20,7 @@ export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onR
   onRotate?: (photo: Photo, degrees: number) => Promise<void>
   onGrade?: (photo: Photo, grading: ColorGrading) => Promise<void>
   onSaveDetails?: (photo: Photo, title: string, description: string) => Promise<void>
+  onSaveAlbumGrade?: (grading: ColorGrading) => Promise<void>
 }) {
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState(album.title)
@@ -28,11 +31,14 @@ export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onR
   const [selected, setSelected] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [gradeDraft, setGradeDraft] = useState<ColorGrading | null>(null)
+  const savedGrade = album.grading ?? NEUTRAL_GRADING
+  const { filter, definition } = useGradingFilter(gradeDraft ?? savedGrade)
   const displayed = order ? order.map((id) => photos.find((p) => p.id === id)!).filter(Boolean) : photos
   const available = (library ?? []).filter((p) => !photos.some((current) => current.src === p.src))
 
   const hasTools =
-    (!!onUpdate && !editing) || !!onAdd || (!!onReorder && photos.length > 1 && !order) || (!!order && !!onReorder)
+    (!!onUpdate && !editing) || !!onSaveAlbumGrade || !!onAdd || (!!onReorder && photos.length > 1 && !order) || (!!order && !!onReorder)
 
   async function save(action: () => Promise<void>, finish: () => void) {
     if (busy) return
@@ -52,6 +58,7 @@ export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onR
 
   return (
     <article className="album">
+      {definition}
       <div className="album-nav">
         <a className="back" href="#/">All albums</a>
         <a href={`#/albums/${encodeURIComponent(album.id)}/preview`}>Preview and export album</a>
@@ -68,6 +75,8 @@ export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onR
         {onUpdate && !editing && <button type="button" onClick={() => {
           setTitle(album.title); setDescription(album.description ?? ""); setEditing(true)
         }}>Edit album details</button>}
+        {onSaveAlbumGrade && <button type="button" aria-expanded={gradeDraft !== null} disabled={busy}
+          onClick={() => setGradeDraft(gradeDraft ? null : savedGrade)}>Album color grading</button>}
         {onAdd && <button type="button" aria-expanded={adding} disabled={busy || !library || !!order} onClick={() => { setSelected([]); setAdding(!adding) }}>Add photos from library</button>}
         {onReorder && photos.length > 1 && !order && <button type="button" disabled={busy || adding} onClick={() => setOrder(photos.map((p) => p.id))}>Edit photo order</button>}
         {order && onReorder && <>
@@ -75,6 +84,14 @@ export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onR
           <button type="button" disabled={busy} onClick={() => setOrder(null)}>Cancel order</button>
         </>}
       </div>}
+      {gradeDraft && onSaveAlbumGrade && <>
+        <ColorGradingPanel id="album-grade-panel" album grading={gradeDraft} saving={busy}
+          pending={GRADING_CONTROLS.some(({ key }) => gradeDraft[key] !== savedGrade[key])}
+          onChange={(key, value) => setGradeDraft({ ...gradeDraft, [key]: value })}
+          onRevert={() => setGradeDraft(savedGrade)}
+          onSave={() => void save(() => onSaveAlbumGrade(gradeDraft), () => setGradeDraft(null))} />
+        <button type="button" disabled={busy} onClick={() => setGradeDraft(NEUTRAL_GRADING)}>Reset album look</button>
+      </>}
       {editing && onUpdate && <form onSubmit={(e) => {
         e.preventDefault()
         void save(() => onUpdate(title.trim(), description.trim()), () => setEditing(false))
@@ -96,6 +113,7 @@ export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onR
       </fieldset>}
       {order && onReorder && <p>Drag photos, or use Move earlier / Move later, then save.</p>}
       {!order ? <PhotoGallery photos={photos} title="Album photos" subtitle={`${photos.length} photos in this album`}
+        albumFilter={filter}
         emptyTitle="No photos in this album" emptyDescription="Upload photos to this album and they will appear here."
         busy={busy} onSaveRotation={onRotate} onSaveGrading={onGrade} onSaveDetails={onSaveDetails}
         onRemove={onRemove ? (id) => void save(async () => { await onRemove(id) }, () => {}) : undefined} />
@@ -105,7 +123,7 @@ export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onR
           onDragOver={(e) => { if (order) e.preventDefault() }}
           onDrop={(e) => { e.preventDefault(); if (dragged) move(dragged, index); setDragged(null) }}>
           <a href={photo.src} target="_blank" rel="noreferrer">
-            <img src={photo.thumbnail} alt={photo.title || "Photo"} width={160} height={160} loading="lazy" style={{ objectFit: "cover" }} />
+            <img src={photo.thumbnail} alt={photo.title || "Photo"} width={160} height={160} loading="lazy" style={{ objectFit: "cover", filter }} />
           </a>
           {order ? <>
             <button disabled={busy || index === 0} aria-label={`Move ${photo.title || "photo"} earlier`} onClick={() => move(photo.id, index - 1)}>Move earlier</button>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { addPhotosToAlbum, createAlbum, deleteAlbum, fetchAlbum, fetchAlbums, fetchPhotos, fetchSession, logout, removePhotoFromAlbum, reorderAlbumPhotos, saveGradedPhoto, savePhotoDetails, saveRotatedPhoto, updateAlbum } from "./api.ts"
+import { addPhotosToAlbum, createAlbum, deleteAlbum, fetchAlbum, fetchAlbums, fetchPhotos, fetchSession, logout, removePhotoFromAlbum, reorderAlbumPhotos, saveAlbumGrade, saveGradedPhoto, savePhotoDetails, saveRotatedPhoto, updateAlbum } from "./api.ts"
 import type { Album, Photo, User } from "./api.ts"
 import { LoginPage } from "./LoginPage.tsx"
 import { SignUpPage } from "./SignUpPage.tsx"
@@ -214,6 +214,7 @@ function AlbumRoute({ id, preview = false, canLabel }: { id: string; preview?: b
           <AlbumPage
             album={album} photos={photos} library={library} onRemove={removePhoto} onPhotosChanged={reloadPhotos}
             onUpdate={canLabel ? async (title, description) => setAlbum(await updateAlbum(id, title, description)) : undefined}
+            onSaveAlbumGrade={async (grading) => setAlbum(await saveAlbumGrade(id, grading))}
             onReorder={async (ids) => setPhotos(await reorderAlbumPhotos(id, ids))}
             onAdd={async (ids) => setPhotos(await addPhotosToAlbum(id, ids))}
             onRotate={async (photo, degrees) => {
