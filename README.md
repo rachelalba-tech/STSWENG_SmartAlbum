@@ -96,6 +96,20 @@ approval. Set `SMARTALBUM_DATA_DIR` to the backend's persistent disk mount. Migr
 albums, users, photos, collages, and uploads to that directory before switching. On an empty disk
 the server copies the bundled album and user seeds once; it never overwrites existing stores.
 
+## Photo management and sharing
+
+Both regular users and administrators can manage their own photos. Only administrators can
+create and label albums. Linking to an album does **not** grant another account access;
+user-to-user sharing and invitations are not implemented.
+
+| Action | Authenticated API | Effect |
+|---|---|---|
+| Upload | `POST /api/photos` or `POST /api/albums/:albumId/photos` | Save new image bytes to the library or directly to an owned album. |
+| Add existing photos | `PATCH /api/albums/:albumId/photos` | Add owned library photos without moving them out of other albums. |
+| Remove from album | `DELETE /api/albums/:albumId/photos/:photoId` | Detach this membership; keep the image in the library. |
+| Edit title or caption | `PATCH /api/photos/:photoId` | Update details in the library and all owned copies of the photo. |
+| Permanently delete | `DELETE /api/photos/:photoId` | Remove the photo from the library and all owned albums; keep bytes only if another record still references them. |
+
 ## 5. Run checks
 
 Use Node 22. In `frontend/`, run `npm test`, `npm run lint` and `npm run build`.
