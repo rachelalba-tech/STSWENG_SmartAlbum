@@ -373,7 +373,7 @@ AC4: Rotated photos will also appear rotated in the albums they are in and vice 
 
 As a user, I want to add captions to individual photos so that the users can get specific details on what the picture is trying to show
 
-- **Status:** Not implemented — a description data field exists, but there is no caption editing/display workflow.
+- **Status:** Done (PR #43) — edit title and caption in single view and display saved captions in gallery and album views.
 - **Estimate or Story Points:** —
 - **Priority:** Low
 - **Taken by:** John

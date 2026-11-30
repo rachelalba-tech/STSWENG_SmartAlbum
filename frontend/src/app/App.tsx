@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { addPhotosToAlbum, createAlbum, deleteAlbum, fetchAlbum, fetchAlbums, fetchPhotos, fetchSession, logout, removePhotoFromAlbum, reorderAlbumPhotos, saveGradedPhoto, saveRotatedPhoto, updateAlbum } from "./api.ts"
+import { addPhotosToAlbum, createAlbum, deleteAlbum, fetchAlbum, fetchAlbums, fetchPhotos, fetchSession, logout, removePhotoFromAlbum, reorderAlbumPhotos, saveGradedPhoto, savePhotoDetails, saveRotatedPhoto, updateAlbum } from "./api.ts"
 import type { Album, Photo, User } from "./api.ts"
 import { LoginPage } from "./LoginPage.tsx"
 import { SignUpPage } from "./SignUpPage.tsx"
@@ -41,6 +41,12 @@ function replaceRotatedPhoto(photos: Photo[], previousSrc: string, saved: Photo)
       ? { ...p, src: saved.src, thumbnail: saved.thumbnail }
       : p,
   )
+}
+
+function replacePhotoDetails(photos: Photo[], previousSrc: string, saved: Photo): Photo[] {
+  return photos.map((p) => p.id === saved.id || p.src === previousSrc || p.src === saved.src
+    ? { ...p, title: saved.title, description: saved.description }
+    : p)
 }
 
 function AlbumListRoute({ canLabel }: { canLabel: boolean }) {
@@ -220,6 +226,11 @@ function AlbumRoute({ id, preview = false, canLabel }: { id: string; preview?: b
               setPhotos((prev) => replaceRotatedPhoto(prev, photo.src, saved))
               setLibrary((prev) => (prev ? replaceRotatedPhoto(prev, photo.src, saved) : prev))
             }}
+            onSaveDetails={async (photo, title, description) => {
+              const saved = await savePhotoDetails(photo.id, title, description)
+              setPhotos((prev) => replacePhotoDetails(prev, photo.src, saved))
+              setLibrary((prev) => prev ? replacePhotoDetails(prev, photo.src, saved) : prev)
+            }}
           />
           {photoError && <p>{photoError}</p>}
         </>
@@ -339,6 +350,9 @@ function PhotosRoute() {
       }} onSaveGrading={async (photo, grading) => {
         const saved = await saveGradedPhoto(photo, grading)
         setPhotos((prev) => (prev ? replaceRotatedPhoto(prev, photo.src, saved) : prev))
+      }} onSaveDetails={async (photo, title, description) => {
+        const saved = await savePhotoDetails(photo.id, title, description)
+        setPhotos((prev) => prev ? replacePhotoDetails(prev, photo.src, saved) : prev)
       }} onDelete={async (photoId) => {
         await deletePhoto(photoId)
         setPhotos((prev) => (prev ? prev.filter((p) => p.id !== photoId) : prev))

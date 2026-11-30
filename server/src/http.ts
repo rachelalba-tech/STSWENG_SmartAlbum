@@ -5,6 +5,7 @@ import { readFile, unlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { listAlbumsForUser, openAlbum, parseAlbumInput, type Album } from "./albums.ts"
 import { findDuplicatePhotos, resolveUploadFile } from "./duplicates.ts"
+import { parsePhotoDetailsPatch } from "./photo-details.ts"
 import {
   authenticateUser,
   emailTaken,
@@ -745,15 +746,16 @@ export function createAlbumServer({ albums, ownerId: demoOwnerId, saveAlbums, us
       return
     }
 
-    const photoDelete = url.pathname.match(/^\/api\/photos\/([^/]+)$/)
-    if (photoDelete && req.method === "DELETE") {
-      const photoId = safeDecode(photoDelete[1])
+    const photoRoute = url.pathname.match(/^\/api\/photos\/([^/]+)$/)
+    if (photoRoute && (req.method === "DELETE" || req.method === "PATCH")) {
+      const photoId = safeDecode(photoRoute[1])
       if (photoId === null) {
         req.resume()
         send(res, 400, { error: "bad photo id" })
         return
       }
-      handleDeletePhoto(req, res, ownerId, photoId, photoStorage).catch(fail)
+      const handle = req.method === "PATCH" ? handlePhotoDetails : handleDeletePhoto
+      handle(req, res, ownerId, photoId, photoStorage).catch(fail)
       return
     }
 
@@ -916,6 +918,26 @@ async function handleDeletePhoto(
   removeLibraryUploads(storage, ownerId, new Set([matches[0].file]))
   res.writeHead(204)
   res.end()
+}
+
+async function handlePhotoDetails(
+  req: IncomingMessage,
+  res: ServerResponse,
+  ownerId: string,
+  photoId: string,
+  storage: PhotoStorage | undefined,
+) {
+  if (!storage) { req.resume(); send(res, 501, { error: "uploads are not configured" }); return }
+  const raw = await readJson(req, res)
+  if (raw === undefined) return
+  const patch = parsePhotoDetailsPatch(raw)
+  if (!patch) { send(res, 400, { error: "invalid photo title or caption" }); return }
+  const [target, other] = storage.photos.filter((p) => p.id === photoId && p.ownerId === ownerId)
+  if (!target) { send(res, 404, { error: "photo not found" }); return }
+  if (other) { send(res, 409, { error: "photo id is ambiguous; nothing was changed" }); return }
+  replacePhotos(storage, storage.photos.map((p) =>
+    p.ownerId === ownerId && p.file === target.file ? { ...p, ...patch } : p))
+  send(res, 200, toPublic({ ...target, ...patch }))
 }
 
 async function handleDuplicateGroups(

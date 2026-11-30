@@ -101,6 +101,45 @@ test("removing a photo drops it from the album and leaves it in the library", as
   }
 })
 
+test("PATCH photo details validates ownership and persists only owned copies", async () => {
+  const original = photo("original", "")
+  const copy = { ...original, id: "copy", albumId: "opening" }
+  const foreign = { ...original, id: "foreign", ownerId: "other-user" }
+  let failSave = false
+  const app = await startServer([original, copy, foreign], albums, (file, all) => {
+    if (failSave) throw new Error("simulated photo-store failure")
+    savePhotos(file, all)
+  })
+  const patch = (id: string, body: unknown) => fetch(`${app.base}/api/photos/${id}`, {
+    method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  })
+  try {
+    assert.equal((await patch("foreign", { title: "no" })).status, 404)
+    for (const body of [{ title: "  " }, { title: "a".repeat(201) }, { description: "b".repeat(2001) }, { caption: "wrong field" }, {}]) {
+      assert.equal((await patch("copy", body)).status, 400)
+    }
+    const res = await patch("copy", { title: "  Sunset  ", description: "After the show" })
+    assert.equal(res.status, 200)
+    const saved = await res.json()
+    assert.equal(saved.id, "copy")
+    assert.equal(saved.title, "Sunset")
+    assert.equal("ownerId" in saved || "file" in saved, false)
+    const persisted: StoredPhoto[] = JSON.parse(readFileSync(app.photosFile, "utf8"))
+    assert.deepEqual(persisted.map((p) => [p.title, p.description]), [
+      ["Sunset", "After the show"], ["Sunset", "After the show"], ["original", ""],
+    ])
+    assert.equal((await patch("original", { description: "" })).status, 200)
+    assert.equal(app.storage.photos[1].description, "")
+    failSave = true
+    assert.equal((await patch("copy", { title: "Lost" })).status, 500)
+    assert.equal(app.storage.photos[1].title, "Sunset")
+    assert.equal(readFileSync(path.join(app.dir, "uploads", original.file), "utf8"), "image bytes")
+  } finally {
+    await app.close()
+    rmSync(app.dir, { recursive: true, force: true })
+  }
+})
+
 test("PATCH adds owned photos to another album, preserves the source, persists, and deduplicates by file", async () => {
   const targetAlbum: Album = { id: "target", title: "Target album", ownerId: "demo-user" }
   const source = photo("source", "opening")

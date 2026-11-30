@@ -60,6 +60,8 @@ Planned parts (from `PROPOSAL.md`): web front end, back-end server, photo analys
   missing slots. Failed deletes stay selected for retry.
   Single view supports 90° rotation (US #17; PR #34) and per-photo color grading (US #19; PR #47),
   with live preview, save and revert in the gallery and albums.
+  Single view also edits each photo's title/caption (PR #43; US #18); the grid and single view
+  display the caption. `PATCH /api/photos/:id` updates all owned memberships of that upload.
   Saving re-encodes static images and does not preserve embedded metadata; animated images cannot be saved.
 - **Back end:** `server/src/`. Node.js HTTP (no framework or package dependencies) on port 3000,
   with TypeScript run directly by Node using `--experimental-strip-types`. At startup it validates

@@ -4,6 +4,7 @@ import "../styles/styles.css"
 import { addPhotosToAlbum, type Album, type Photo } from "./api.ts"
 import { analyzePhoto, type PhotoQuality } from "./photoQuality.ts"
 import { ColorGradingPanel } from "./ColorGradingPanel.tsx"
+import { PhotoDetailsEditor } from "./PhotoDetailsEditor.tsx"
 import { NEUTRAL_GRADING, gradingMatrixValues, isNeutral } from "./colorGrading.ts"
 import type { ColorGrading, GradingKey } from "./colorGrading.ts"
 
@@ -21,6 +22,7 @@ type PhotoGalleryProps = {
   onDelete?: (photoId: string) => Promise<void>
   onSaveRotation?: (photo: Photo, degrees: number) => Promise<void>
   onSaveGrading?: (photo: Photo, grading: ColorGrading) => Promise<void>
+  onSaveDetails?: (photo: Photo, title: string, description: string) => Promise<void>
   busy?: boolean
 }
 
@@ -42,10 +44,12 @@ export function PhotoGallery({
   onDelete,
   onSaveRotation,
   onSaveGrading,
+  onSaveDetails,
   busy = false,
 }: PhotoGalleryProps) {
   const [view, setView] = useState<GalleryView>("grid")
   const [selectedIndex, setSelectedIndex] = useState(0)
+  const [editingDetailsId, setEditingDetailsId] = useState<string | null>(null)
   const [rotations, setRotations] = useState<Record<string, number>>({})
   const [savingRotation, setSavingRotation] = useState(false)
   const [rotationError, setRotationError] = useState<string | null>(null)
@@ -73,6 +77,7 @@ export function PhotoGallery({
   const safeIndex = Math.min(selectedIndex, Math.max(photos.length - 1, 0))
 
   const goToIndex = (index: number) => {
+    setEditingDetailsId(null)
     setRotationError(null)
     setRotationSavedId(null)
     setGradingError(null)
@@ -81,7 +86,7 @@ export function PhotoGallery({
   }
 
   useEffect(() => {
-    if (view !== "single" || savingRotation || savingGrading) return
+    if (view !== "single" || savingRotation || savingGrading || editingDetailsId) return
 
     const moveWithKeyboard = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName))) return
@@ -103,7 +108,7 @@ export function PhotoGallery({
 
     window.addEventListener("keydown", moveWithKeyboard)
     return () => window.removeEventListener("keydown", moveWithKeyboard)
-  }, [photos.length, savingRotation, savingGrading, view])
+  }, [photos.length, savingRotation, savingGrading, editingDetailsId, view])
 
   const openPhoto = (index: number) => {
     goToIndex(index)
@@ -488,6 +493,7 @@ export function PhotoGallery({
                 />
                 <span>{photo.title || `Photo ${index + 1}`}</span>
               </button>
+              {photo.description && <p className="pg-caption">{photo.description}</p>}
               {deleteErrors[photo.id] && <span className="pg-delete-error">Failed: {deleteErrors[photo.id]}</span>}
               {onRemove && <button disabled={busy} onClick={() => onRemove(photo.id)}>Remove {photo.title || "photo"} from album</button>}
             </li>
@@ -514,6 +520,15 @@ export function PhotoGallery({
               </span>
             )}
           </div>
+          {selected.description && <p className="pg-caption">{selected.description}</p>}
+          {onSaveDetails && (editingDetailsId === selected.id ? (
+            <PhotoDetailsEditor
+              key={selected.id} photo={selected} onSave={onSaveDetails}
+              onCancel={() => setEditingDetailsId((id) => id === selected.id ? null : id)}
+            />
+          ) : (
+            <button type="button" disabled={busy} onClick={() => setEditingDetailsId(selected.id)}>Edit photo details</button>
+          ))}
           <div className="pg-stage">
             <div className="pg-rotate-tools" role="group" aria-label="Rotate photo">
               <button
