@@ -68,7 +68,8 @@ export function PhotoGallery({
   const [deleting, setDeleting] = useState(false)
   const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>({})
   const [deleteNotice, setDeleteNotice] = useState<string | null>(null)
-  const toDelete = selectedIds.filter((id) => photos.some((photo) => photo.id === id))
+  const selectedSet = new Set(selectedIds)
+  const toDelete = photos.filter((photo) => selectedSet.has(photo.id)).map((photo) => photo.id)
   const safeIndex = Math.min(selectedIndex, Math.max(photos.length - 1, 0))
 
   const goToIndex = (index: number) => {
@@ -168,7 +169,7 @@ export function PhotoGallery({
     setConfirmingDelete(false)
     setDeleteNotice(null)
     setDeleteErrors({})
-    const failed: Record<string, string> = {}
+    const failed: Record<string, string> = Object.create(null)
     let next = 0
     const lane = async () => {
       while (next < batch.length) {
@@ -435,7 +436,10 @@ export function PhotoGallery({
             <button
               type="button"
               disabled={deleting}
-              onClick={() => setSelectedIds(toDelete.length === photos.length ? [] : photos.map((photo) => photo.id))}
+              onClick={() => {
+                setConfirmingDelete(false)
+                setSelectedIds(toDelete.length === photos.length ? [] : photos.map((photo) => photo.id))
+              }}
             >
               {toDelete.length === photos.length ? "Clear selection" : "Select all"}
             </button>
@@ -466,7 +470,7 @@ export function PhotoGallery({
                   type="checkbox"
                   className="pg-select"
                   aria-label={`Select ${photo.title || `photo ${index + 1}`}`}
-                  checked={toDelete.includes(photo.id)}
+                  checked={selectedSet.has(photo.id)}
                   disabled={deleting}
                   onChange={() => toggleSelected(photo.id)}
                 />

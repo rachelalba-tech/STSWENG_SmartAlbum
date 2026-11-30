@@ -130,6 +130,16 @@ test("delete does not take over the album detach or duplicate routes", async () 
   })
 })
 
+test("delete rejects an ambiguous owned photo ID without removing either file", async () => {
+  await fixture(async ({ base, photos, uploads }) => {
+    photos[1].id = "one"
+    assert.equal((await del(base, "one")).status, 409)
+    assert.equal(photos.length, 3)
+    assert.equal(existsSync(join(uploads, "one.png")), true)
+    assert.equal(existsSync(join(uploads, "two.png")), true)
+  })
+})
+
 test("a failed save rolls the delete back and keeps the stored bytes", async () => {
   await fixture(async ({ base, albums, photos, photosFile, uploads, failPhotos }) => {
     const before = JSON.stringify({ albums, photos })
