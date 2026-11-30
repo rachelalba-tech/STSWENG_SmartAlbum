@@ -232,6 +232,17 @@ export async function removePhotoFromAlbum(albumId: string, photoId: string): Pr
   if (!res.ok) throw new Error("Could not remove photo")
 }
 
+export async function savePhotoDetails(photoId: string, title: string, description: string): Promise<Photo> {
+  const response = await apiFetch(`${API_URL}/api/photos/${encodeURIComponent(photoId)}`, {
+    method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, description }),
+  })
+  if (response.status === 404) throw new Error("Photo not found")
+  if (!response.ok) throw new Error("Could not save photo details")
+  const saved = parsePhoto(await response.json())
+  if (!saved) throw new Error("Could not read the saved photo details")
+  return saved
+}
+
 export async function createAlbum(title: string, description = ""): Promise<Album> {
   return writeAlbum("", "POST", title, description)
 }

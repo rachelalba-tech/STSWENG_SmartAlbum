@@ -3,6 +3,7 @@
 This file logs meaningful changes, with the newest entry first. Each entry follows this format:
 `YYYY-MM-DD · branch · type(scope): summary (US #n)`.
 
+- 2026-11-30 · US-18 · feat(photos): edit and display persisted photo titles and captions across the gallery and albums (PR #43; US #18).
 - 2026-11-30 · feat/similar-pictures · fix(photos): share gallery deletion, confirm only reviewed quality flags, and fix URL assertions (PR #45; US #12/#13).
 - 2026-11-30 · feat/photo-color-grading · feat(photos): save per-photo color grading and support regular-account signup on a persistent data mount (PR #47; US #19/#27).
 - 2026-11-30 · feat/delete-gallery-photos · feat(gallery): permanently delete confirmed selections with ownership, rollback and shared-file protection (PR #46; US #28).
