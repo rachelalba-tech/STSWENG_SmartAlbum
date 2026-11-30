@@ -27,12 +27,13 @@ function useHash() {
   return hash
 }
 
-const toManaged = (a: Album): ManagedAlbum => ({
+const toManaged = (a: Album, viewerId: string): ManagedAlbum => ({
   id: a.id,
   name: a.title,
   description: a.description ?? "",
   collaborationEnabled: false,
   collaborators: [],
+  sharedWithMe: a.ownerId !== viewerId,
 })
 
 function replaceRotatedPhoto(photos: Photo[], previousSrc: string, saved: Photo): Photo[] {
@@ -49,7 +50,7 @@ function replacePhotoDetails(photos: Photo[], previousSrc: string, saved: Photo)
     : p)
 }
 
-function AlbumListRoute({ canLabel }: { canLabel: boolean }) {
+function AlbumListRoute({ canLabel, viewerId }: { canLabel: boolean; viewerId: string }) {
   const [albums, setAlbums] = useState<ManagedAlbum[] | null>(null)
   const [photos, setPhotos] = useState<Photo[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -59,7 +60,7 @@ function AlbumListRoute({ canLabel }: { canLabel: boolean }) {
     let active = true
     fetchAlbums().then(
       (next) => {
-        if (active) setAlbums(next.map(toManaged))
+        if (active) setAlbums(next.map((album) => toManaged(album, viewerId)))
         // Collages/counts need every album membership, not the deduplicated library.
         Promise.all(next.map((album) => fetchPhotos(album.id))).then(
           (members) => { if (active) setPhotos(members.flat()) },
@@ -73,7 +74,7 @@ function AlbumListRoute({ canLabel }: { canLabel: boolean }) {
     return () => {
       active = false
     }
-  }, [])
+  }, [viewerId])
 
   if (error) return <p>{error}</p>
   if (!albums) return <p>Loading albums…</p>
@@ -93,7 +94,7 @@ function AlbumListRoute({ canLabel }: { canLabel: boolean }) {
         onCollageDelete={remove}
         onAlbumCreate={async (a) => {
           const saved = await createAlbum(a.name, a.description)
-          setAlbums((prev) => [...(prev ?? []), toManaged(saved)])
+          setAlbums((prev) => [...(prev ?? []), toManaged(saved, viewerId)])
         }}
         onAlbumUpdate={async (a) => {
           const current = albums.find((x) => x.id === a.id)
@@ -117,7 +118,7 @@ function AlbumListRoute({ canLabel }: { canLabel: boolean }) {
   )
 }
 
-function AlbumRoute({ id, preview = false, canLabel }: { id: string; preview?: boolean; canLabel: boolean }) {
+function AlbumRoute({ id, preview = false, canLabel, viewerId }: { id: string; preview?: boolean; canLabel: boolean; viewerId: string }) {
   const [album, setAlbum] = useState<Album | null>(null)
   const [photos, setPhotos] = useState<Photo[]>([])
   const [photoStatus, setPhotoStatus] = useState<"loading" | "ready" | "error">("loading")
@@ -205,6 +206,7 @@ function AlbumRoute({ id, preview = false, canLabel }: { id: string; preview?: b
     )
   }
   if (!album) return <p>Loading album…</p>
+  const owner = album.ownerId === viewerId
   return (
     <>
       {preview ? (
@@ -213,8 +215,9 @@ function AlbumRoute({ id, preview = false, canLabel }: { id: string; preview?: b
         <>
           <AlbumPage
             album={album} photos={photos} library={library} onRemove={removePhoto} onPhotosChanged={reloadPhotos}
-            onUpdate={canLabel ? async (title, description) => setAlbum(await updateAlbum(id, title, description)) : undefined}
-            onReorder={async (ids) => setPhotos(await reorderAlbumPhotos(id, ids))}
+            owner={owner}
+            onUpdate={canLabel && owner ? async (title, description) => setAlbum(await updateAlbum(id, title, description)) : undefined}
+            onReorder={owner ? async (ids) => setPhotos(await reorderAlbumPhotos(id, ids)) : undefined}
             onAdd={async (ids) => setPhotos(await addPhotosToAlbum(id, ids))}
             onRotate={async (photo, degrees) => {
               const saved = await saveRotatedPhoto(photo, degrees)
@@ -418,15 +421,15 @@ export default function App() {
       {accountError && <p role="alert">{accountError}</p>}
       {previewId ? (
         // Keyed so switching between album and preview of the same id refetches and remounts.
-        <AlbumRoute key={"preview:" + previewId} id={previewId} preview canLabel={currentUser.role === "admin"} />
+        <AlbumRoute key={"preview:" + previewId} id={previewId} preview canLabel={currentUser.role === "admin"} viewerId={currentUser.id} />
       ) : albumId ? (
-        <AlbumRoute key={albumId} id={albumId} canLabel={currentUser.role === "admin"} />
+        <AlbumRoute key={albumId} id={albumId} canLabel={currentUser.role === "admin"} viewerId={currentUser.id} />
       ) : page === "upload" ? (
         <UploadRoute />
       ) : page === "photos" ? (
         <PhotosRoute />
       ) : (
-        <AlbumListRoute canLabel={currentUser.role === "admin"} />
+        <AlbumListRoute canLabel={currentUser.role === "admin"} viewerId={currentUser.id} />
       )}
       </main>
     </div>

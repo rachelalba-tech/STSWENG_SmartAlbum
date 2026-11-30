@@ -24,8 +24,9 @@ Open Smart Album
     Sign In
 
 Sign In
+    [Arguments]    ${username}=${USERNAME}
     Wait Until Element Is Visible    id:login-username
-    Input Text    id:login-username    ${USERNAME}
+    Input Text    id:login-username    ${username}
     Input Password    id:login-password    ${PASSWORD}
     Click Button    css:.login-form button[type="submit"]
     Wait Until Page Contains    Photo albums

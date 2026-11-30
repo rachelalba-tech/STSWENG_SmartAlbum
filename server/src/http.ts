@@ -3,7 +3,7 @@ import { unlinkSync } from "node:fs"
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
 import { readFile, unlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { listAlbumsForUser, openAlbum, parseAlbumInput, type Album } from "./albums.ts"
+import { canAccessAlbum, openAlbum, openSharedAlbum, parseAlbumInput, toPublicAlbum, type Album } from "./albums.ts"
 import { findDuplicatePhotos, resolveUploadFile } from "./duplicates.ts"
 import { parsePhotoDetailsPatch } from "./photo-details.ts"
 import {
@@ -18,16 +18,15 @@ import {
 } from "./users.ts"
 import {
   MAX_COLLAGE_BODY_BYTES,
-  listCollagesForUser,
   parseCollageInput,
-  photosBelongToAlbum,
   toPublicCollage,
   type StoredCollage,
 } from "./collages.ts"
 import {
   IMAGE_TYPES,
   MAX_PHOTO_BYTES,
-  detachFromAlbum,
+  isAlbumPhoto,
+  listAlbumPhotos,
   listPhotosForUser,
   titleFromFileName,
   toPublic,
@@ -120,7 +119,7 @@ async function handleUpload(
     send(res, 501, { error: "uploads are not configured" })
     return
   }
-  if (albumId !== "" && !openAlbum(albums, ownerId, albumId)) {
+  if (albumId !== "" && !openSharedAlbum(albums, ownerId, albumId)) {
     req.resume()
     send(res, 404, { error: "album not found" })
     return
@@ -172,12 +171,14 @@ async function handleUpload(
   await writeFile(join(storage.uploadsDir, file), body)
   if (albumId !== "") {
     // The album may have been deleted while its upload body/file was being written.
-    if (!openAlbum(albums, ownerId, albumId)) {
+    const album = openSharedAlbum(albums, ownerId, albumId)
+    if (!album) {
       await unlink(join(storage.uploadsDir, file))
       send(res, 404, { error: "album not found" })
       return
     }
-    const albumPhotos = storage.photos.filter((p) => p.ownerId === ownerId && p.albumId === albumId)
+    if (album.ownerId !== ownerId) stored.contribution = true
+    const albumPhotos = storage.photos.filter((p) => isAlbumPhoto(p, album))
     stored.position = albumPhotos.reduce((max, p) => Math.max(max, p.position ?? 0), albumPhotos.length - 1) + 1
   }
   try {
@@ -234,7 +235,9 @@ async function handleCollages(
   if (id === undefined && req.method === "GET") {
     req.resume()
     const albumId = new URL(req.url ?? "/", "http://127.0.0.1").searchParams.get("albumId") ?? undefined
-    send(res, 200, listCollagesForUser(collages, ownerId, albumId))
+    const visible = new Map(albums.filter((a) => canAccessAlbum(a, ownerId)).map((a) => [a.id, a.ownerId]))
+    send(res, 200, collages.filter((c) => visible.get(c.albumId) === c.ownerId &&
+      (albumId === undefined || c.albumId === albumId)).map(toPublicCollage))
     return
   }
 
@@ -247,12 +250,13 @@ async function handleCollages(
       return
     }
     const { input } = parsed
-    if (!openAlbum(albums, ownerId, input.albumId)) {
+    const album = openAlbum(albums, ownerId, input.albumId)
+    if (!album) {
       send(res, 404, { error: "album not found" })
       return
     }
-    if (!photosBelongToAlbum(photos, ownerId, input.albumId, input.photoIds)) {
-      send(res, 400, { error: "photoIds must be your photos in this album" })
+    if (!input.photoIds.every((id) => photos.some((p) => p.id === id && isAlbumPhoto(p, album)))) {
+      send(res, 400, { error: "photoIds must be photos in this album" })
       return
     }
 
@@ -288,8 +292,9 @@ async function handleCollages(
       send(res, 400, { error: "a collage can't move to another album" })
       return
     }
-    if (!photosBelongToAlbum(photos, ownerId, previous.albumId, input.photoIds)) {
-      send(res, 400, { error: "photoIds must be your photos in this album" })
+    const album = openAlbum(albums, ownerId, previous.albumId)
+    if (!album || !input.photoIds.every((id) => photos.some((p) => p.id === id && isAlbumPhoto(p, album)))) {
+      send(res, 400, { error: "photoIds must be photos in this album" })
       return
     }
 
@@ -348,21 +353,18 @@ function handleDetach(
     send(res, 501, { error: "uploads are not configured" })
     return
   }
-  if (!openAlbum(albums, ownerId, albumId)) {
+  const album = openSharedAlbum(albums, ownerId, albumId)
+  if (!album) {
     send(res, 404, { error: "album not found" })
     return
   }
-  if (!detachFromAlbum(storage.photos, ownerId, albumId, photoId)) {
+  const matches = storage.photos.filter((p) => p.id === photoId && isAlbumPhoto(p, album) &&
+    (p.ownerId === ownerId || album.ownerId === ownerId))
+  if (matches.length !== 1) {
     send(res, 404, { error: "photo not found" })
     return
   }
-  try {
-    storage.save(storage.photos)
-  } catch (err) {
-    const photo = storage.photos.find((p) => p.id === photoId && p.ownerId === ownerId)
-    if (photo) photo.albumId = albumId
-    throw err
-  }
+  replacePhotos(storage, storage.photos.map((p) => p === matches[0] ? { ...p, albumId: "", contribution: undefined } : p))
   res.writeHead(204)
   res.end()
 }
@@ -442,8 +444,13 @@ async function handleReplaceImage(
   send(res, 200, toPublic({ ...target, ...replacement }))
 }
 
-async function handleImage(res: ServerResponse, ownerId: string, file: string, storage: PhotoStorage | undefined) {
-  const photo = storage?.photos.find((p) => p.file === file && p.ownerId === ownerId)
+async function handleImage(res: ServerResponse, albums: Album[], ownerId: string, file: string, storage: PhotoStorage | undefined) {
+  const photo = storage?.photos.find((p) => {
+    if (p.file !== file) return false
+    if (p.ownerId === ownerId) return true
+    const album = p.albumId && openSharedAlbum(albums, ownerId, p.albumId)
+    return Boolean(album && isAlbumPhoto(p, album))
+  })
   if (!storage || !photo) {
     send(res, 404, { error: "photo not found" })
     return
@@ -614,7 +621,7 @@ export function createAlbumServer({ albums, ownerId: demoOwnerId, saveAlbums, us
           const previous = albums[index]
           albums[index] = { ...previous, ...input }
           try { saveAlbums(albums) } catch (err) { albums[index] = previous; throw err }
-          send(res, 200, albums[index])
+          send(res, 200, toPublicAlbum(albums[index]))
           return
         }
         req.resume()
@@ -625,7 +632,7 @@ export function createAlbumServer({ albums, ownerId: demoOwnerId, saveAlbums, us
         const oldCollages = collageStorage?.collages.slice()
         if (photoStorage) {
           photoStorage.photos.splice(0, photoStorage.photos.length, ...photoStorage.photos.map((p) =>
-            p.ownerId === ownerId && p.albumId === id ? { ...p, albumId: "" } : p))
+            isAlbumPhoto(p, removed) ? { ...p, albumId: "", contribution: undefined } : p))
         }
         if (collageStorage) {
           collageStorage.collages.splice(0, collageStorage.collages.length, ...collageStorage.collages.filter((c) =>
@@ -658,6 +665,47 @@ export function createAlbumServer({ albums, ownerId: demoOwnerId, saveAlbums, us
       return
     }
 
+    const albumMembers = url.pathname.match(/^\/api\/albums\/([^/]+)\/members$/)
+    if (albumMembers) {
+      const changeMembers = async () => {
+        const id = safeDecode(albumMembers[1])
+        if (id === null) { req.resume(); send(res, 400, { error: "bad album id" }); return }
+        if (!users || !saveAlbums || session?.user.role !== "admin" || !openAlbum(albums, ownerId, id)) {
+          req.resume(); send(res, 404, { error: "album not found" }); return
+        }
+        const members = (album: Album) => users.filter((u) => album.memberIds?.includes(u.id)).map((u) => u.username)
+        if (req.method === "GET") {
+          send(res, 200, members(openAlbum(albums, ownerId, id)!))
+          return
+        }
+        if (req.method !== "POST" && req.method !== "DELETE") {
+          req.resume(); send(res, 405, { error: "method not allowed" }); return
+        }
+        const raw = await readJson(req, res, 2048)
+        if (raw === undefined) return
+        const username = typeof raw === "object" && raw !== null && "username" in raw && typeof raw.username === "string"
+          ? raw.username.trim() : ""
+        if (!username || username.length > MAX_EMAIL_LENGTH) { send(res, 400, { error: "enter a username or email" }); return }
+        const index = albums.findIndex((a) => a.id === id && a.ownerId === ownerId)
+        if (index < 0) { send(res, 404, { error: "album not found" }); return }
+        const target = users.find((u) => u.username === username || u.email === username.toLowerCase())
+        if (!target || target.id === ownerId) { send(res, 404, { error: "account not found" }); return }
+        const previous = albums[index]
+        const next = new Set(previous.memberIds)
+        if (req.method === "DELETE") next.delete(target.id)
+        else {
+          if (!next.has(target.id) && next.size >= 100) { send(res, 409, { error: "this album already has 100 contributors" }); return }
+          next.add(target.id)
+        }
+        const updated = { ...previous, memberIds: [...next] }
+        albums[index] = updated
+        try { saveAlbums(albums) } catch (error) { albums[index] = previous; throw error }
+        send(res, 200, members(updated))
+      }
+      changeMembers().catch(fail)
+      return
+    }
+
     const photoWrite = url.pathname.match(/^\/api\/albums\/([^/]+)\/photos(?:\/(order))?$/)
     if (photoWrite && req.method === "PATCH") {
       const id = safeDecode(photoWrite[1])
@@ -666,37 +714,44 @@ export function createAlbumServer({ albums, ownerId: demoOwnerId, saveAlbums, us
         if (!photoStorage) { req.resume(); send(res, 501, { error: "uploads are not configured" }); return }
         const raw = await readJson(req, res)
         if (raw === undefined) return
-        if (!openAlbum(albums, ownerId, id)) { send(res, 404, { error: "album not found" }); return }
+        const order = Boolean(photoWrite[2])
+        const album = order ? openAlbum(albums, ownerId, id) : openSharedAlbum(albums, ownerId, id)
+        if (!album) { send(res, 404, { error: "album not found" }); return }
         const ids = typeof raw === "object" && raw !== null ? (raw as { photoIds?: unknown }).photoIds : undefined
         if (!Array.isArray(ids) || !ids.every((v) => typeof v === "string" && v !== "") || new Set(ids).size !== ids.length) {
           send(res, 400, { error: "photoIds must be a unique array of strings" }); return
         }
-        const selected = ids.map((photoId) => photoStorage.photos.find((p) => p.ownerId === ownerId && p.id === photoId))
-        if (selected.some((p) => !p)) { send(res, 404, { error: "photo not found" }); return }
         const previous = photoStorage.photos.slice()
-        const inAlbum = photoStorage.photos.filter((p) => p.ownerId === ownerId && p.albumId === id)
-        if (photoWrite[2]) {
-          if (ids.length !== inAlbum.length || selected.some((p) => p!.albumId !== id)) {
-            send(res, 400, { error: "order must contain every photo in this album exactly once" }); return
+        const inAlbum = photoStorage.photos.filter((p) => isAlbumPhoto(p, album))
+        if (order) {
+          if (ids.some((id) => !photoStorage.photos.some((p) => p.id === id && (p.ownerId === ownerId || isAlbumPhoto(p, album))))) {
+            send(res, 404, { error: "photo not found" }); return
           }
           const positions = new Map(ids.map((photoId, position) => [photoId, position]))
+          if (ids.length !== inAlbum.length || new Set(inAlbum.map((p) => p.id)).size !== ids.length ||
+              !inAlbum.every((p) => positions.has(p.id))) {
+            send(res, 400, { error: "order must contain every photo in this album exactly once" }); return
+          }
           photoStorage.photos.splice(0, photoStorage.photos.length, ...photoStorage.photos.map((p) =>
-            positions.has(p.id) && p.ownerId === ownerId ? { ...p, position: positions.get(p.id)! } : p))
+            isAlbumPhoto(p, album) ? { ...p, position: positions.get(p.id)! } : p))
         } else {
-          const files = new Set(inAlbum.map((p) => p.file))
+          const selected = ids.map((photoId) => photoStorage.photos.find((p) => p.ownerId === ownerId && p.id === photoId))
+          if (selected.some((p) => !p)) { send(res, 404, { error: "photo not found" }); return }
+          const files = new Set(inAlbum.filter((p) => p.ownerId === ownerId).map((p) => p.file))
           let position = inAlbum.reduce((max, p) => Math.max(max, p.position ?? 0), inAlbum.length - 1) + 1
           for (const p of selected) {
             if (files.has(p!.file)) continue
             files.add(p!.file)
             // Memberships share immutable bytes; adding never moves a photo out of another album.
-            photoStorage.photos.push({ ...p!, id: randomUUID(), albumId: id, position: position++ })
+            photoStorage.photos.push({ ...p!, id: randomUUID(), albumId: id, position: position++,
+              contribution: album.ownerId === ownerId ? undefined : true })
           }
         }
         try { photoStorage.save(photoStorage.photos) } catch (err) {
           photoStorage.photos.splice(0, photoStorage.photos.length, ...previous)
           throw err
         }
-        send(res, 200, listPhotosForUser(photoStorage.photos, ownerId, id))
+        send(res, 200, listAlbumPhotos(photoStorage.photos, album, ownerId))
       }
       writePhotos().catch(fail)
       return
@@ -799,24 +854,26 @@ export function createAlbumServer({ albums, ownerId: demoOwnerId, saveAlbums, us
       return
     }
     if (url.pathname === "/api/albums") {
-      send(res, 200, listAlbumsForUser(albums, ownerId))
+      send(res, 200, albums.filter((a) => canAccessAlbum(a, ownerId)).map(toPublicAlbum))
       return
     }
     if (url.pathname === "/api/photos") {
       const albumId = url.searchParams.get("albumId") ?? undefined
-      send(res, 200, listPhotosForUser(photoStorage?.photos ?? [], ownerId, albumId))
+      const photos = photoStorage?.photos ?? []
+      const album = albumId === undefined ? undefined : openSharedAlbum(albums, ownerId, albumId)
+      send(res, 200, albumId === undefined ? listPhotosForUser(photos, ownerId) : album ? listAlbumPhotos(photos, album, ownerId) : [])
       return
     }
     const image = url.pathname.match(/^\/api\/uploads\/([A-Za-z0-9-]+\.[a-z0-9]+)$/)
     if (image) {
-      handleImage(res, ownerId, image[1], photoStorage).catch(fail)
+      handleImage(res, albums, ownerId, image[1], photoStorage).catch(fail)
       return
     }
     const match = url.pathname.match(/^\/api\/albums\/([^/]+)$/)
     if (match) {
       const id = safeDecode(match[1])
-      const album = id === null ? undefined : openAlbum(albums, ownerId, id)
-      send(res, album ? 200 : 404, album ?? { error: "album not found" })
+      const album = id === null ? undefined : openSharedAlbum(albums, ownerId, id)
+      send(res, album ? 200 : 404, album ? toPublicAlbum(album) : { error: "album not found" })
       return
     }
     send(res, 404, { error: "not found" })

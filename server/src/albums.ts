@@ -3,6 +3,7 @@ export type Album = {
   title: string
   ownerId: string
   description?: string
+  memberIds?: string[]
 }
 
 export function parseAlbumInput(value: unknown): { title: string; description: string } | null {
@@ -19,4 +20,16 @@ export function listAlbumsForUser(albums: Album[], ownerId: string): Album[] {
 
 export function openAlbum(albums: Album[], ownerId: string, id: string): Album | undefined {
   return albums.find((album) => album.id === id && album.ownerId === ownerId)
+}
+
+export function canAccessAlbum(album: Album, userId: string): boolean {
+  return album.ownerId === userId || album.memberIds?.includes(userId) === true
+}
+
+export function openSharedAlbum(albums: Album[], userId: string, id: string) {
+  return albums.find((album) => album.id === id && canAccessAlbum(album, userId))
+}
+
+export function toPublicAlbum({ memberIds: _memberIds, ...album }: Album) {
+  return album
 }

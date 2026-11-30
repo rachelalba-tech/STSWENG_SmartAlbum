@@ -1,3 +1,5 @@
+import type { Album } from "./albums.ts"
+
 export type Photo = {
   id: string
   src: string
@@ -12,7 +14,7 @@ export type Photo = {
 }
 
 // What is kept on the server: the public photo plus who owns it and which file holds the bytes.
-export type StoredPhoto = Photo & { ownerId: string; file: string }
+export type StoredPhoto = Photo & { ownerId: string; file: string; contribution?: true }
 
 // Only real raster formats. SVG is deliberately excluded because it can carry scripts.
 export const IMAGE_TYPES: Record<string, string> = {
@@ -25,37 +27,35 @@ export const IMAGE_TYPES: Record<string, string> = {
 
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024
 
-export function listPhotosForUser(photos: StoredPhoto[], ownerId: string, albumId?: string): Photo[] {
+export function listPhotosForUser(photos: StoredPhoto[], ownerId: string): Photo[] {
   const albumsByFile = new Map<string, string[]>()
-  if (albumId === undefined) {
-    for (const p of photos) {
-      if (p.ownerId !== ownerId || !p.albumId) continue
-      const list = albumsByFile.get(p.file) ?? []
-      if (!list.includes(p.albumId)) list.push(p.albumId)
-      albumsByFile.set(p.file, list)
-    }
+  for (const p of photos) {
+    if (p.ownerId !== ownerId || !p.albumId) continue
+    const list = albumsByFile.get(p.file) ?? []
+    if (!list.includes(p.albumId)) list.push(p.albumId)
+    albumsByFile.set(p.file, list)
   }
   const files = new Set<string>()
   return photos
     .filter((p) => {
-      if (p.ownerId !== ownerId || (albumId !== undefined && p.albumId !== albumId)) return false
-      if (albumId === undefined && files.has(p.file)) return false
+      if (p.ownerId !== ownerId || files.has(p.file)) return false
       files.add(p.file)
       return true
     })
-    .sort((a, b) => albumId === undefined ? 0 : (a.position ?? 0) - (b.position ?? 0))
-    .map((p) => albumId === undefined ? { ...toPublic(p), albumIds: albumsByFile.get(p.file) ?? [] } : toPublic(p))
+    .map((p) => ({ ...toPublic(p), albumIds: albumsByFile.get(p.file) ?? [] }))
 }
 
-// Drop the album link only. An empty albumId means the photo stays in the library.
-export function detachFromAlbum(photos: StoredPhoto[], ownerId: string, albumId: string, photoId: string): boolean {
-  const photo = photos.find((p) => p.id === photoId && p.ownerId === ownerId && p.albumId === albumId)
-  if (!photo) return false
-  photo.albumId = ""
-  return true
+export function isAlbumPhoto(photo: StoredPhoto, album: Album): boolean {
+  return photo.albumId === album.id && (photo.ownerId === album.ownerId || photo.contribution === true)
 }
 
-export function toPublic({ ownerId: _ownerId, file: _file, ...photo }: StoredPhoto): Photo {
+export function listAlbumPhotos(photos: StoredPhoto[], album: Album, viewerId: string) {
+  return photos.filter((p) => isAlbumPhoto(p, album))
+    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+    .map((p) => ({ ...toPublic(p), ...(p.ownerId === viewerId ? {} : { editable: false }) }))
+}
+
+export function toPublic({ ownerId: _ownerId, file: _file, contribution: _contribution, ...photo }: StoredPhoto): Photo {
   return photo
 }
 

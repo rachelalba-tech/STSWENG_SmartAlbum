@@ -130,10 +130,14 @@ Planned parts (from `PROPOSAL.md`): web front end, back-end server, photo analys
   The checked-in `test` / `tester123` administrator is a demo, not production provisioning.
   `POST /api/signup` creates regular accounts with case-insensitive, unverified emails and shares
   the login throttle (US #27; PR #47). Configure `SMARTALBUM_DATA_DIR` on a persistent backend disk
-  and migrate existing stores before switching. Admin-user management and sharing are not
-  implemented (US #24/#25). Photo cropping is not implemented.
+  and migrate existing stores before switching. Owning admins grant or revoke access to individual
+  accounts in **Manage album access** (US #24). Invited accounts see the album, its saved collages
+  and photos, and can contribute from the upload page or their library. Only the uploader can
+  change or permanently delete their originals; owning admins can detach contributions without
+  deleting them. Revocation blocks future reads and uploads, but does not delete contributions
+  or recall downloads. Regular users cannot invite others (US #25); photo cropping is separate.
   Template collages and saved-collage editing are implemented (PR #22; US #21, with template geometry
-  defects corrected on this branch). Collaboration and album cover selection remain page-local prototypes.
+  defects corrected on this branch). Album cover selection remains a page-local prototype.
 - **Tests:** frontend tests live in `frontend/test/`, outside `src/`. `frontend/vite.config.ts`
   discovers `test/**/*.test.{ts,tsx}` and runs them in jsdom. They cover static album rendering,
   hash parsing, upload selection and retry, the gallery grid/single view, and collage templates,

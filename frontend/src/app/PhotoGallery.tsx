@@ -24,6 +24,7 @@ type PhotoGalleryProps = {
   onSaveGrading?: (photo: Photo, grading: ColorGrading) => Promise<void>
   onSaveDetails?: (photo: Photo, title: string, description: string) => Promise<void>
   busy?: boolean
+  canModerate?: boolean
 }
 
 function describeRotation(netDegrees: number): string {
@@ -46,6 +47,7 @@ export function PhotoGallery({
   onSaveGrading,
   onSaveDetails,
   busy = false,
+  canModerate = false,
 }: PhotoGalleryProps) {
   const [view, setView] = useState<GalleryView>("grid")
   const [selectedIndex, setSelectedIndex] = useState(0)
@@ -495,7 +497,7 @@ export function PhotoGallery({
               </button>
               {photo.description && <p className="pg-caption">{photo.description}</p>}
               {deleteErrors[photo.id] && <span className="pg-delete-error">Failed: {deleteErrors[photo.id]}</span>}
-              {onRemove && <button disabled={busy} onClick={() => onRemove(photo.id)}>Remove {photo.title || "photo"} from album</button>}
+              {onRemove && (canModerate || photo.editable !== false) && <button disabled={busy} onClick={() => onRemove(photo.id)}>Remove {photo.title || "photo"} from album</button>}
             </li>
           ))}
         </ul>
@@ -521,7 +523,7 @@ export function PhotoGallery({
             )}
           </div>
           {selected.description && <p className="pg-caption">{selected.description}</p>}
-          {onSaveDetails && (editingDetailsId === selected.id ? (
+          {onSaveDetails && selected.editable !== false && (editingDetailsId === selected.id ? (
             <PhotoDetailsEditor
               key={selected.id} photo={selected} onSave={onSaveDetails}
               onCancel={() => setEditingDetailsId((id) => id === selected.id ? null : id)}
@@ -530,7 +532,7 @@ export function PhotoGallery({
             <button type="button" disabled={busy} onClick={() => setEditingDetailsId(selected.id)}>Edit photo details</button>
           ))}
           <div className="pg-stage">
-            <div className="pg-rotate-tools" role="group" aria-label="Rotate photo">
+            {selected.editable !== false && <div className="pg-rotate-tools" role="group" aria-label="Rotate photo">
               <button
                 type="button"
                 className="pg-rotate pg-rotate--ccw"
@@ -551,7 +553,7 @@ export function PhotoGallery({
               >
                 <RotateCw size={18} aria-hidden="true" />
               </button>
-            </div>
+            </div>}
 
             <button
               type="button"
@@ -631,7 +633,7 @@ export function PhotoGallery({
             </button>
           </div>
           <p className="pg-keyboard-hint">Use the arrow keys to browse photos</p>
-          {onSaveGrading && (
+          {onSaveGrading && selected.editable !== false && (
             <>
               <button
                 type="button"
@@ -659,7 +661,7 @@ export function PhotoGallery({
               )}
             </>
           )}
-          {onRemove && <button disabled={busy || savingRotation || savingGrading} onClick={() => onRemove(selected.id)}>Remove {selected.title || "photo"} from album</button>}
+          {onRemove && (canModerate || selected.editable !== false) && <button disabled={busy || savingRotation || savingGrading} onClick={() => onRemove(selected.id)}>Remove {selected.title || "photo"} from album</button>}
         </div>
       )}
     </section>

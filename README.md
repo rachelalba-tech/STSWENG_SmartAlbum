@@ -98,15 +98,17 @@ the server copies the bundled album and user seeds once; it never overwrites exi
 
 ## Photo management and sharing
 
-Both regular users and administrators can manage their own photos. Only administrators can
-create and label albums. Linking to an album does **not** grant another account access;
-user-to-user sharing and invitations are not implemented.
+Both regular users and administrators can manage their own photos. Administrators create and
+label albums and use **Manage album access** on an owned album to grant or revoke access for
+an existing username or email. Invited accounts see the album and its photos and can contribute
+their own. An album link alone does not grant access. Revocation does not recall files already
+downloaded; contributions remain in the album until someone detaches them.
 
 | Action | Authenticated API | Effect |
 |---|---|---|
 | Upload | `POST /api/photos` or `POST /api/albums/:albumId/photos` | Save new image bytes to the library or directly to an owned album. |
 | Add existing photos | `PATCH /api/albums/:albumId/photos` | Add owned library photos without moving them out of other albums. |
-| Remove from album | `DELETE /api/albums/:albumId/photos/:photoId` | Detach this membership; keep the image in the library. |
+| Remove from album | `DELETE /api/albums/:albumId/photos/:photoId` | The album owner or the uploader (while they have access) can detach the membership. The uploader keeps the image. |
 | Edit title or caption | `PATCH /api/photos/:photoId` | Update details in the library and all owned copies of the photo. |
 | Permanently delete | `DELETE /api/photos/:photoId` | Remove the photo from the library and all owned albums; keep bytes only if another record still references them. |
 
