@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react"
-import { deletePhoto, removePhotoFromAlbum, type Photo } from "./api.ts"
+import { removePhotoFromAlbum, type Photo } from "./api.ts"
+import { deletePhoto } from "./photoApi.ts"
 import { analyzePhoto, getLowQualityReasons, type PhotoQuality } from "./photoQuality.ts"
 import "../styles/LowQualityPhotos.css"
 

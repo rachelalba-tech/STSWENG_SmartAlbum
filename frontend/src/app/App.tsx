@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react"
-import { addPhotosToAlbum, createAlbum, deleteAlbum, fetchAlbum, fetchAlbums, fetchPhotos, fetchSession, logout, removePhotoFromAlbum, reorderAlbumPhotos, saveRotatedPhoto, updateAlbum } from "./api.ts"
+import { addPhotosToAlbum, createAlbum, deleteAlbum, fetchAlbum, fetchAlbums, fetchPhotos, fetchSession, logout, removePhotoFromAlbum, reorderAlbumPhotos, saveGradedPhoto, saveRotatedPhoto, updateAlbum } from "./api.ts"
 import type { Album, Photo, User } from "./api.ts"
 import { LoginPage } from "./LoginPage.tsx"
+import { SignUpPage } from "./SignUpPage.tsx"
 import { AlbumPage } from "./AlbumPage.tsx"
 import { AlbumPreview } from "./AlbumPreview.tsx"
 import { AppTabs } from "./AppTabs.tsx"
@@ -10,10 +11,11 @@ import { PhotoGallery } from "./PhotoGallery.tsx"
 import { DuplicatePhotos } from "./DuplicatePhotos.tsx"
 import { LowQualityPhotos } from "./LowQualityPhotos.tsx"
 import { SimilarPhotos } from "./SimilarPhotos.tsx"
-import { albumIdFromHash, pageFromHash, previewAlbumIdFromHash } from "./route.ts"
+import { albumIdFromHash, isSignUpHash, pageFromHash, previewAlbumIdFromHash } from "./route.ts"
 import { AlbumManager } from "./AlbumManager.tsx"
 import type { ManagedAlbum } from "./AlbumManager.tsx"
 import { useCollages } from "./useCollages.ts"
+import { deletePhoto } from "./photoApi.ts"
 
 function useHash() {
   const [hash, setHash] = useState(() => window.location.hash)
@@ -213,6 +215,11 @@ function AlbumRoute({ id, preview = false, canLabel }: { id: string; preview?: b
               setPhotos((prev) => replaceRotatedPhoto(prev, photo.src, saved))
               setLibrary((prev) => (prev ? replaceRotatedPhoto(prev, photo.src, saved) : prev))
             }}
+            onGrade={async (photo, grading) => {
+              const saved = await saveGradedPhoto(photo, grading)
+              setPhotos((prev) => replaceRotatedPhoto(prev, photo.src, saved))
+              setLibrary((prev) => (prev ? replaceRotatedPhoto(prev, photo.src, saved) : prev))
+            }}
           />
           {photoError && <p>{photoError}</p>}
         </>
@@ -329,6 +336,12 @@ function PhotosRoute() {
       <PhotoGallery photos={photos} albums={albums} onSaveRotation={async (photo, degrees) => {
         const saved = await saveRotatedPhoto(photo, degrees)
         setPhotos((prev) => (prev ? replaceRotatedPhoto(prev, photo.src, saved) : prev))
+      }} onSaveGrading={async (photo, grading) => {
+        const saved = await saveGradedPhoto(photo, grading)
+        setPhotos((prev) => (prev ? replaceRotatedPhoto(prev, photo.src, saved) : prev))
+      }} onDelete={async (photoId) => {
+        await deletePhoto(photoId)
+        setPhotos((prev) => (prev ? prev.filter((p) => p.id !== photoId) : prev))
       }} />
     </>
   )
@@ -339,6 +352,7 @@ export default function App() {
   const [accountError, setAccountError] = useState<string | null>(null)
   const [loggingOut, setLoggingOut] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [signedUpEmail, setSignedUpEmail] = useState<string | null>(null)
   useEffect(() => {
     let active = true
     const expired = () => { if (active) setCurrentUser(null) }
@@ -356,7 +370,18 @@ export default function App() {
   if (currentUser === undefined) return accountError ? <p role="alert">{accountError} <button onClick={() => {
     setAccountError(null); setAttempt((n) => n + 1)
   }}>Retry</button></p> : <p>Checking session…</p>
-  if (!currentUser) return <LoginPage onLogin={(user) => { setAccountError(null); setCurrentUser(user) }} />
+  if (!currentUser) {
+    if (isSignUpHash(hash)) {
+      // After sign up, send the person to the sign in page to log in with what they just chose.
+      return <SignUpPage onSignedUp={(email) => { setSignedUpEmail(email); window.location.hash = "#/" }} />
+    }
+    return (
+      <LoginPage
+        notice={signedUpEmail ? `Account created. Sign in with ${signedUpEmail}.` : undefined}
+        onLogin={(user) => { setAccountError(null); setSignedUpEmail(null); setCurrentUser(user) }}
+      />
+    )
+  }
 
   return (
     <div className="app-shell">
@@ -365,8 +390,8 @@ export default function App() {
         Smart Photo Album</h1>
         <AppTabs active={page} />
         <div className="app-account">
-          <span className="avatar" aria-hidden="true">{currentUser.username.slice(0, 1).toUpperCase()}</span>
-          <span className="app-username">{currentUser.username}</span>
+          <span className="avatar" aria-hidden="true">{(currentUser.name ?? currentUser.username).slice(0, 1).toUpperCase()}</span>
+          <span className="app-username">{currentUser.name ?? currentUser.username}</span>
           <button disabled={loggingOut} onClick={async () => {
             setLoggingOut(true); setAccountError(null)
             try { await logout(); setCurrentUser(null) } catch (err) {

@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { fetchDuplicateGroups, removeDuplicatePhotos, removeDuplicatePhoto } from "./api.ts"
 import type { DuplicateGroup } from "./api.ts"
-import "../styles/DuplicatePhotos.css"
+import "../styles/styles.css"
 
 export function DuplicatePhotos({
   albumId,

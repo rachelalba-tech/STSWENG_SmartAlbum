@@ -5,7 +5,16 @@ import { readFile, unlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { listAlbumsForUser, openAlbum, parseAlbumInput, type Album } from "./albums.ts"
 import { findDuplicatePhotos, resolveUploadFile } from "./duplicates.ts"
-import { authenticateUser, type PublicUser, type User } from "./users.ts"
+import {
+  authenticateUser,
+  emailTaken,
+  hashPassword,
+  MAX_EMAIL_LENGTH,
+  parseSignupInput,
+  toPublicUser,
+  type PublicUser,
+  type User,
+} from "./users.ts"
 import {
   MAX_COLLAGE_BODY_BYTES,
   listCollagesForUser,
@@ -40,6 +49,7 @@ type Options = {
   ownerId: string
   saveAlbums?: (albums: Album[]) => void
   users?: User[]
+  saveUsers?: (users: User[]) => void
   photoStorage?: PhotoStorage
   collageStorage?: CollageStorage
 }
@@ -448,7 +458,7 @@ async function handleImage(res: ServerResponse, ownerId: string, file: string, s
   res.end(bytes)
 }
 
-export function createAlbumServer({ albums, ownerId: demoOwnerId, saveAlbums, users, photoStorage, collageStorage }: Options): Server {
+export function createAlbumServer({ albums, ownerId: demoOwnerId, saveAlbums, users, saveUsers, photoStorage, collageStorage }: Options): Server {
   // shortcut: sessions are process-local and capped; use a shared store before running multiple API instances.
   const sessions = new Map<string, { user: PublicUser; expires: number }>()
   const attempts = new Map<string, { count: number; expires: number }>()
@@ -503,7 +513,7 @@ export function createAlbumServer({ albums, ownerId: demoOwnerId, saveAlbums, us
         if (raw === undefined) return
         if (typeof raw !== "object" || raw === null) { send(res, 400, { error: "invalid credentials" }); return }
         const { username, password } = raw as Record<string, unknown>
-        if (typeof username !== "string" || !username || username.length > 200 ||
+        if (typeof username !== "string" || !username || username.length > MAX_EMAIL_LENGTH ||
           typeof password !== "string" || !password || password.length > 1024) {
           send(res, 400, { error: "invalid credentials" }); return
         }
@@ -526,6 +536,36 @@ export function createAlbumServer({ albums, ownerId: demoOwnerId, saveAlbums, us
         send(res, 200, user)
       }
       handleLogin().catch(fail)
+      return
+    }
+    if (url.pathname === "/api/signup" && req.method === "POST") {
+      const handleSignup = async () => {
+        if (!users || !saveUsers) { req.resume(); send(res, 501, { error: "sign up is not configured" }); return }
+        const raw = await readJson(req, res)
+        if (raw === undefined) return
+        const parsed = parseSignupInput(raw)
+        if ("error" in parsed) { send(res, 400, { error: parsed.error }); return }
+        const { name, email, password } = parsed.input
+        // Sign up shares the login throttle: hashing is as expensive as signing in.
+        const ip = req.socket.remoteAddress ?? "unknown"
+        const attempt = attempts.get(ip) ?? { count: 0, expires: Date.now() + 60_000 }
+        if (attempt.count >= 20 || loginWork >= 4 || (attempts.size >= 1000 && !attempts.has(ip))) {
+          res.setHeader("Retry-After", "60"); send(res, 429, { error: "too many attempts; retry in one minute" }); return
+        }
+        attempt.count++
+        attempts.set(ip, attempt)
+        if (emailTaken(users, email)) { send(res, 409, { error: "An account with this email already exists" }); return }
+        loginWork++
+        let hashed: Awaited<ReturnType<typeof hashPassword>>
+        try { hashed = await hashPassword(password) } finally { loginWork-- }
+        // Another request may have registered the same email while the password was being hashed.
+        if (emailTaken(users, email)) { send(res, 409, { error: "An account with this email already exists" }); return }
+        const created: User = { id: randomUUID(), username: email, email, name, role: "user", ...hashed }
+        users.push(created)
+        try { saveUsers(users) } catch (err) { users.pop(); throw err }
+        send(res, 201, toPublicUser(created))
+      }
+      handleSignup().catch(fail)
       return
     }
     if (url.pathname === "/api/logout" && req.method === "POST") {
@@ -705,6 +745,18 @@ export function createAlbumServer({ albums, ownerId: demoOwnerId, saveAlbums, us
       return
     }
 
+    const photoDelete = url.pathname.match(/^\/api\/photos\/([^/]+)$/)
+    if (photoDelete && req.method === "DELETE") {
+      const photoId = safeDecode(photoDelete[1])
+      if (photoId === null) {
+        req.resume()
+        send(res, 400, { error: "bad photo id" })
+        return
+      }
+      handleDeletePhoto(req, res, ownerId, photoId, photoStorage).catch(fail)
+      return
+    }
+
     if (url.pathname === "/api/photos/duplicates" && req.method === "GET") {
       const albumId = url.searchParams.get("albumId") ?? undefined
       handleDuplicateGroups(req, res, albums, ownerId, albumId, photoStorage).catch(fail)
@@ -725,22 +777,6 @@ export function createAlbumServer({ albums, ownerId: demoOwnerId, saveAlbums, us
         return
       }
       handleDuplicateRemoval(req, res, albums, ownerId, photoStorage, photoId).catch(fail)
-      return
-    }
-
-    const photoDelete = url.pathname.match(/^\/api\/photos\/([^/]+)$/)
-    if (photoDelete && photoDelete[1] !== "duplicates" && req.method === "DELETE") {
-      const photoId = safeDecode(photoDelete[1])
-      if (photoId === null) {
-        req.resume()
-        send(res, 400, { error: "bad photo id" })
-        return
-      }
-      try {
-        handlePhotoDelete(req, res, ownerId, photoId, photoStorage)
-      } catch (err) {
-        fail(err)
-      }
       return
     }
 
@@ -846,19 +882,27 @@ function removeLibraryUploads(storage: PhotoStorage, ownerId: string, files: Set
   cleanupUnreferencedUploads(storage, removed)
 }
 
-function handlePhotoDelete(
+function detachAlbumUploads(storage: PhotoStorage, ownerId: string, albumId: string, files: Set<string>): void {
+  replacePhotos(storage, storage.photos.map((photo) =>
+    photo.ownerId === ownerId && photo.albumId === albumId && files.has(photo.file)
+      ? { ...photo, albumId: "" }
+      : photo,
+  ))
+}
+
+async function handleDeletePhoto(
   req: IncomingMessage,
   res: ServerResponse,
   ownerId: string,
   photoId: string,
   storage: PhotoStorage | undefined,
-): void {
+) {
   req.resume()
   if (!storage) {
     send(res, 501, { error: "uploads are not configured" })
     return
   }
-  const matches = storage.photos.filter((photo) => photo.ownerId === ownerId && photo.id === photoId)
+  const matches = storage.photos.filter((p) => p.id === photoId && p.ownerId === ownerId)
   if (matches.length === 0) {
     send(res, 404, { error: "photo not found" })
     return
@@ -867,17 +911,11 @@ function handlePhotoDelete(
     send(res, 409, { error: "photo id is ambiguous; nothing was removed" })
     return
   }
+  // The library list shows one entry per file, so deleting must clear every album membership
+  // (record) that shares the file. The bytes go only once no remaining record references them.
   removeLibraryUploads(storage, ownerId, new Set([matches[0].file]))
   res.writeHead(204)
   res.end()
-}
-
-function detachAlbumUploads(storage: PhotoStorage, ownerId: string, albumId: string, files: Set<string>): void {
-  replacePhotos(storage, storage.photos.map((photo) =>
-    photo.ownerId === ownerId && photo.albumId === albumId && files.has(photo.file)
-      ? { ...photo, albumId: "" }
-      : photo,
-  ))
 }
 
 async function handleDuplicateGroups(

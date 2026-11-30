@@ -1,11 +1,12 @@
 import { useState } from "react"
 import type { Album, Photo } from "./api.ts"
+import type { ColorGrading } from "./colorGrading.ts"
 import { DuplicatePhotos } from "./DuplicatePhotos.tsx"
 import { LowQualityPhotos } from "./LowQualityPhotos.tsx"
 import { PhotoGallery } from "./PhotoGallery.tsx"
 import { SimilarPhotos } from "./SimilarPhotos.tsx"
 
-export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onReorder, onAdd, onPhotosChanged, onRotate }: {
+export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onReorder, onAdd, onPhotosChanged, onRotate, onGrade }: {
   album: Album
   photos?: Photo[]
   library?: Photo[] | null
@@ -15,6 +16,7 @@ export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onR
   onAdd?: (ids: string[]) => Promise<void>
   onPhotosChanged?: () => void | Promise<void>
   onRotate?: (photo: Photo, degrees: number) => Promise<void>
+  onGrade?: (photo: Photo, grading: ColorGrading) => Promise<void>
 }) {
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState(album.title)
@@ -94,7 +96,7 @@ export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onR
       {order && onReorder && <p>Drag photos, or use Move earlier / Move later, then save.</p>}
       {!order ? <PhotoGallery photos={photos} title="Album photos" subtitle={`${photos.length} photos in this album`}
         emptyTitle="No photos in this album" emptyDescription="Upload photos to this album and they will appear here."
-        busy={busy} onSaveRotation={onRotate} onRemove={onRemove ? (id) => void save(async () => { await onRemove(id) }, () => {}) : undefined} />
+        busy={busy} onSaveRotation={onRotate} onSaveGrading={onGrade} onRemove={onRemove ? (id) => void save(async () => { await onRemove(id) }, () => {}) : undefined} />
       : <ul className="photos" style={{ listStyle: "none", padding: 0, display: "flex", flexWrap: "wrap", gap: 8 }}>
         {displayed.map((photo, index) => <li key={photo.id} draggable={!!order && !busy}
           onDragStart={() => setDragged(photo.id)} onDragEnd={() => setDragged(null)}

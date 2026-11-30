@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react"
-import { deletePhoto, removePhotoFromAlbum, type Photo } from "./api.ts"
+import { removePhotoFromAlbum, type Photo } from "./api.ts"
+import { deletePhoto } from "./photoApi.ts"
 import { analyzePhotoSimilarity, groupSimilarPhotos, type ImageFingerprint } from "./photoSimilarity.ts"
 import "../styles/SimilarPhotos.css"
 
