@@ -94,6 +94,15 @@ test("sign up refuses an email that already has an account and changes nothing",
   })
 })
 
+test("the longest accepted signup email can also sign in", async () => {
+  await fixture(async ({ base }) => {
+    const email = `${"a".repeat(64)}@${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(61)}`
+    assert.equal(email.length, 254)
+    assert.equal((await signUp(base, { ...valid, email })).status, 201)
+    assert.equal((await login(base, email, valid.password)).status, 200)
+  })
+})
+
 test("two simultaneous sign ups with the same email create exactly one account", async () => {
   await fixture(async ({ base, users }) => {
     const statuses = (await Promise.all([signUp(base, valid), signUp(base, valid)])).map((r) => r.status).sort()

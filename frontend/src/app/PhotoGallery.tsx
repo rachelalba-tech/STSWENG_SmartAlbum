@@ -242,7 +242,7 @@ export function PhotoGallery({
     }
   }
   const changeGrading = (key: GradingKey, value: number) => {
-    if (!selected || busy || savingGrading || hasPendingRotation) return
+    if (!selected || busy || savingGrading || savingRotation || hasPendingRotation) return
     setGradingError(null)
     setGradingSavedId(null)
     setGradings((current) => ({ ...current, [selected.id]: { ...(current[selected.id] ?? NEUTRAL_GRADING), [key]: value } }))
@@ -260,7 +260,7 @@ export function PhotoGallery({
   }
 
   const handleSaveGrading = async () => {
-    if (!onSaveGrading || !selected || !hasPendingGrading || busy || savingGrading || hasPendingRotation) return
+    if (!onSaveGrading || !selected || !hasPendingGrading || busy || savingGrading || savingRotation || hasPendingRotation) return
     const target = selected
     setSavingGrading(true)
     setGradingError(null)

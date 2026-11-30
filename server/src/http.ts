@@ -9,6 +9,7 @@ import {
   authenticateUser,
   emailTaken,
   hashPassword,
+  MAX_EMAIL_LENGTH,
   parseSignupInput,
   toPublicUser,
   type PublicUser,
@@ -512,7 +513,7 @@ export function createAlbumServer({ albums, ownerId: demoOwnerId, saveAlbums, us
         if (raw === undefined) return
         if (typeof raw !== "object" || raw === null) { send(res, 400, { error: "invalid credentials" }); return }
         const { username, password } = raw as Record<string, unknown>
-        if (typeof username !== "string" || !username || username.length > 200 ||
+        if (typeof username !== "string" || !username || username.length > MAX_EMAIL_LENGTH ||
           typeof password !== "string" || !password || password.length > 1024) {
           send(res, 400, { error: "invalid credentials" }); return
         }

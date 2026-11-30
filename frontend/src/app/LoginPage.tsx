@@ -3,6 +3,7 @@ import { Images, LogIn } from "lucide-react"
 import "../styles/styles.css"
 import { login } from "./api.ts"
 import type { User } from "./api.ts"
+import { MAX_EMAIL_LENGTH } from "./signUpValidation.ts"
 
 type LoginPageProps = {
   onLogin: (user: User) => void
@@ -58,7 +59,7 @@ export function LoginPage({ onLogin, authenticate = login, notice }: LoginPagePr
                 id="login-username"
                 name="username"
                 autoComplete="username"
-                maxLength={200}
+                maxLength={MAX_EMAIL_LENGTH}
                 disabled={submitting}
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}

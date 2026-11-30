@@ -390,7 +390,7 @@ As a user, I want to add captions to individual photos so that the users can get
 
 As a user, I want to adjust the color grading of individual photos using the system so that I can make edits and improve the look of the pictures without needing another application
 
-- **Status:** Not implemented.
+- **Status:** Done (PR #47) — preview, revert, and persist color adjustments for an individual static photo.
 - **Estimate or Story Points:** 5
 - **Priority:** Low
 - **Taken by:** Natt
@@ -561,7 +561,7 @@ AC3: The login screen is easy to understand, follow, and navigate
 
 As a user I want to be able to sign up and make my own account so that I can create my own set of credentials to use the application with
 
-- **Status:** -
+- **Status:** Done (PR #47) — create a regular account, detect duplicate emails, and sign in with the chosen credentials.
 - **Estimate or Story Points:** 3
 - **Priority:** High
 - **Taken by:** Alwayne
