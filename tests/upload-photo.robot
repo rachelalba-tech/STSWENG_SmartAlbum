@@ -76,8 +76,9 @@ Album Color Grading Persists Without Changing The Library
     Wait Until Element Is Visible    css:.pg-tile img
     ${album_filter}=    Execute Javascript    return getComputedStyle(document.querySelector('.pg-tile img')).filter;
     Should Contain    ${album_filter}    url(
-    ${src}=    Get Element Attribute    css:.pg-tile img    src
-    Click Link    Photos
+    ${src}=    Execute Javascript    return document.querySelector('.pg-tile img').src;
+    Go To    ${ALBUMS_URL}/#/photos
+    Reload Page
     Wait Until Element Is Visible    css:.pg-tile img
     ${library_filter}=    Execute Javascript    return getComputedStyle([...document.querySelectorAll('.pg-tile img')].find(i => i.src === arguments[0])).filter;    ARGUMENTS    ${src}
     Should Be Equal    ${library_filter}    none
