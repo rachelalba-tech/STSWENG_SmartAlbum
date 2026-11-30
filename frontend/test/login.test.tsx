@@ -25,7 +25,7 @@ test("submits credentials and opens the application", async () => {
   const onLogin = vi.fn()
   render(<LoginPage onLogin={onLogin} authenticate={authenticate} />)
 
-  fireEvent.change(screen.getByLabelText("Username"), { target: { value: "test" } })
+  fireEvent.change(screen.getByLabelText("Email or username"), { target: { value: "test" } })
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "tester123" } })
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }))
 
@@ -76,7 +76,7 @@ test("shows an error when credentials are rejected", async () => {
   })
   render(<LoginPage onLogin={vi.fn()} authenticate={authenticate} />)
 
-  fireEvent.change(screen.getByLabelText("Username"), { target: { value: "test" } })
+  fireEvent.change(screen.getByLabelText("Email or username"), { target: { value: "test" } })
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "wrong" } })
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }))
 

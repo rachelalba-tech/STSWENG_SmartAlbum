@@ -1,27 +1,38 @@
-import { mkdirSync } from "node:fs"
+import { constants, copyFileSync, mkdirSync } from "node:fs"
+import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { CURRENT_USER_ID } from "./current-user.ts"
 import { loadCollages, saveCollages } from "./collage-store.ts"
 import { createAlbumServer } from "./http.ts"
 import { loadPhotos, savePhotos } from "./photo-store.ts"
 import { loadAlbums, saveAlbums } from "./store.ts"
-import { loadUsers } from "./user-store.ts"
+import { loadUsers, saveUsers } from "./user-store.ts"
 
 
-const dataFile = fileURLToPath(new URL("../data/albums.json", import.meta.url))
-const photosFile = fileURLToPath(new URL("../data/photos.json", import.meta.url))
-const collagesFile = fileURLToPath(new URL("../data/collages.json", import.meta.url))
-const uploadsDir = fileURLToPath(new URL("../data/uploads", import.meta.url))
-const usersFile = fileURLToPath(new URL("../data/users.json", import.meta.url))
+const seedDir = fileURLToPath(new URL("../data/", import.meta.url))
+const dataDir = process.env.SMARTALBUM_DATA_DIR || seedDir
+const dataFile = join(dataDir, "albums.json")
+const photosFile = join(dataDir, "photos.json")
+const collagesFile = join(dataDir, "collages.json")
+const uploadsDir = join(dataDir, "uploads")
+const usersFile = join(dataDir, "users.json")
 mkdirSync(uploadsDir, { recursive: true })
+if (dataDir !== seedDir) {
+  for (const name of ["albums.json", "users.json"]) {
+    try { copyFileSync(join(seedDir, name), join(dataDir, name), constants.COPYFILE_EXCL) }
+    catch (err) { if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err }
+  }
+}
 
 const photos = loadPhotos(photosFile)
+const users = loadUsers(usersFile)
 const collages = loadCollages(collagesFile)
 const server = createAlbumServer({
   albums: loadAlbums(dataFile),
   saveAlbums: (all) => saveAlbums(dataFile, all),
   ownerId: CURRENT_USER_ID,
-  users: loadUsers(usersFile),
+  users,
+  saveUsers: (all) => saveUsers(usersFile, all),
   photoStorage: { photos, uploadsDir, save: (all) => savePhotos(photosFile, all) },
   collageStorage: { collages, save: (all) => saveCollages(collagesFile, all) },
 })

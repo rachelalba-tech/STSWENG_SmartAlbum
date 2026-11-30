@@ -74,11 +74,43 @@ test("opens a selected grid photo in single view", () => {
   expect(screen.getByText("2 of 3")).toBeTruthy()
 })
 
+test("shows captions and retains a failed photo details edit for retry", async () => {
+  const named = { ...photos[0], description: "Original caption" }
+  const save = vi.fn().mockRejectedValueOnce(new Error("Save failed")).mockResolvedValueOnce(undefined)
+  render(<PhotoGallery photos={[named]} onSaveDetails={save} />)
+  expect(screen.getByText("Original caption")).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "Open First photo" }))
+  expect(screen.getByText("Original caption")).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "Edit photo details" }))
+  fireEvent.change(screen.getByLabelText("Photo title"), { target: { value: "  Sunset  " } })
+  fireEvent.change(screen.getByLabelText("Caption"), { target: { value: "New caption" } })
+  fireEvent.click(screen.getByRole("button", { name: "Save details" }))
+  expect((await screen.findByRole("alert")).textContent).toBe("Save failed")
+  expect((screen.getByLabelText("Caption") as HTMLTextAreaElement).value).toBe("New caption")
+  fireEvent.click(screen.getByRole("button", { name: "Save details" }))
+  await screen.findByRole("button", { name: "Edit photo details" })
+  expect(save).toHaveBeenLastCalledWith(named, "Sunset", "New caption")
+})
+
 test("shows an upload path when the gallery is empty", () => {
   render(<PhotoGallery photos={[]} />)
 
   expect(screen.getByText("No photos yet")).toBeTruthy()
   expect(screen.getByRole("link", { name: "Upload photos" }).getAttribute("href")).toBe("#/upload")
+})
+
+test("changing the gallery selection requires a fresh deletion confirmation", async () => {
+  const onDelete = vi.fn().mockResolvedValue(undefined)
+  render(<PhotoGallery photos={photos} onDelete={onDelete} />)
+  fireEvent.click(screen.getByRole("checkbox", { name: "Select First photo" }))
+  fireEvent.click(screen.getByRole("button", { name: "Delete 1 photo" }))
+  fireEvent.click(screen.getByRole("button", { name: "Select all" }))
+  expect(screen.queryByRole("button", { name: "Confirm delete" })).toBeNull()
+  expect(onDelete).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole("button", { name: "Delete 3 photos" }))
+  fireEvent.click(screen.getByRole("button", { name: "Confirm delete" }))
+  await screen.findByText("Deleted 3 photos.")
+  expect(onDelete.mock.calls.flat()).toEqual(["one", "two", "three"])
 })
 
 test("single view shows counter-clockwise and clockwise rotate buttons in the stage border and allows reverting", () => {

@@ -232,7 +232,7 @@ AC3: If the duplicates are deleted from the album then they can no longer be fou
 
 As a user, I want the system to identify visually similar photos so that I can choose the best image from multiple shots of the same subject or moment
 
-- **Status:** Not implemented.
+- **Status:** Done (PR #45) — visual-similarity groups with set-by-set review, retryable decode errors, album detach and library-wide deletion.
 - **Estimate or Story Points:** 5
 - **Priority:** Middle
 - **Taken by:** Alwayne and Natt
@@ -260,7 +260,7 @@ AC4: If a photo was deleted in the gallery it can no longer be found anywhere
 
 As a user, I want the system to flag low-quality photos so that I will know not to include these photos in the curated albums
 
-- **Status:** Partial (this branch) — recommendation scoring measures resolution, exposure and detail, but there is no dedicated low-quality flag/review/deletion workflow.
+- **Status:** Done (PR #45) — flag blur, exposure and resolution issues with review, keep choices, retryable decode errors and scoped deletion.
 - **Estimate or Story Points:** 5
 - **Priority:** Middle
 - **Taken by:** John and Alwayne
@@ -373,7 +373,7 @@ AC4: Rotated photos will also appear rotated in the albums they are in and vice 
 
 As a user, I want to add captions to individual photos so that the users can get specific details on what the picture is trying to show
 
-- **Status:** Not implemented — a description data field exists, but there is no caption editing/display workflow.
+- **Status:** Done (PR #43) — edit title and caption in single view and display saved captions in gallery and album views.
 - **Estimate or Story Points:** —
 - **Priority:** Low
 - **Taken by:** John
@@ -390,7 +390,7 @@ As a user, I want to add captions to individual photos so that the users can get
 
 As a user, I want to adjust the color grading of individual photos using the system so that I can make edits and improve the look of the pictures without needing another application
 
-- **Status:** Not implemented.
+- **Status:** Done (PR #47) — preview, revert, and persist color adjustments for an individual static photo.
 - **Estimate or Story Points:** 5
 - **Priority:** Low
 - **Taken by:** Natt
@@ -561,7 +561,7 @@ AC3: The login screen is easy to understand, follow, and navigate
 
 As a user I want to be able to sign up and make my own account so that I can create my own set of credentials to use the application with
 
-- **Status:** -
+- **Status:** Done (PR #47) — create a regular account, detect duplicate emails, and sign in with the chosen credentials.
 - **Estimate or Story Points:** 3
 - **Priority:** High
 - **Taken by:** Alwayne
@@ -591,7 +591,7 @@ AC2: System checks the database for any existing accounts with the same email. I
 
 As a user I want to be able to delete pictures I have uploaded from the gallery view of the application so that I can clear up any unwanted photos
 
-- **Status:** -
+- **Status:** Done (PR #46) — confirmed gallery deletion removes the photo and its owned album memberships.
 - **Estimate or Story Points:** 3
 - **Priority:** High
 - **Taken by:** Natt

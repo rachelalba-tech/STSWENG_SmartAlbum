@@ -19,6 +19,11 @@ export function previewAlbumIdFromHash(hash: string): string | null {
   }
 }
 
+// "#/signup" is the sign up page, shown only to people who are not signed in.
+export function isSignUpHash(hash: string): boolean {
+  return hash === "#/signup"
+}
+
 export type Page = "albums" | "upload" | "photos"
 
 // "#/" (and anything unknown) is the Albums page, which stays the home page.
