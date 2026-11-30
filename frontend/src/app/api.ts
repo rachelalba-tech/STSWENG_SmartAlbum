@@ -3,7 +3,7 @@ import type { ColorGrading } from "./colorGrading.ts"
 
 export const API_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "")
 
-export type User = { id: string; username: string; role: "admin" | "user" }
+export type User = { id: string; username: string; role: "admin" | "user"; name?: string }
 
 export async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> {
   const res = await fetch(url, { ...init, credentials: "include" })
@@ -15,7 +15,7 @@ function parseUser(value: unknown): User | null {
   if (typeof value !== "object" || value === null) return null
   const user = value as Record<string, unknown>
   return typeof user.id === "string" && user.id !== "" && typeof user.username === "string" &&
-    (user.role === "admin" || user.role === "user") ? { id: user.id, username: user.username, role: user.role } : null
+    (user.role === "admin" || user.role === "user") ? { id: user.id, username: user.username, role: user.role, ...(typeof user.name === "string" && user.name !== "" ? { name: user.name } : {}) } : null
 }
 
 export async function login(username: string, password: string): Promise<User> {
@@ -28,6 +28,26 @@ export async function login(username: string, password: string): Promise<User> {
   const user = parseUser(await res.json())
   if (!user) throw new Error("Could not sign in: unexpected response")
   return user
+}
+
+export async function signUp(name: string, email: string, password: string): Promise<void> {
+  const res = await apiFetch(`${API_URL}/api/signup`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, email, password }),
+  })
+  if (res.status === 409) throw new Error("An account with this email already exists. Sign in instead.")
+  if (res.status === 429) throw new Error("Too many attempts. Wait one minute and try again.")
+  if (res.status === 400) {
+    let message = "Check your details and try again."
+    try {
+      const body: unknown = await res.json()
+      const error = typeof body === "object" && body !== null ? (body as { error?: unknown }).error : undefined
+      if (typeof error === "string" && error) message = error.charAt(0).toUpperCase() + error.slice(1) + "."
+    } catch {
+      // Keep the generic message when the server sends no JSON body.
+    }
+    throw new Error(message)
+  }
+  if (!res.ok) throw new Error("Could not create your account. Try again.")
 }
 
 export async function fetchSession(): Promise<User | null> {

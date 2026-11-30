@@ -5,7 +5,15 @@ import { readFile, unlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { listAlbumsForUser, openAlbum, parseAlbumInput, type Album } from "./albums.ts"
 import { findDuplicatePhotos, resolveUploadFile } from "./duplicates.ts"
-import { authenticateUser, type PublicUser, type User } from "./users.ts"
+import {
+  authenticateUser,
+  emailTaken,
+  hashPassword,
+  parseSignupInput,
+  toPublicUser,
+  type PublicUser,
+  type User,
+} from "./users.ts"
 import {
   MAX_COLLAGE_BODY_BYTES,
   listCollagesForUser,
@@ -40,6 +48,7 @@ type Options = {
   ownerId: string
   saveAlbums?: (albums: Album[]) => void
   users?: User[]
+  saveUsers?: (users: User[]) => void
   photoStorage?: PhotoStorage
   collageStorage?: CollageStorage
 }
@@ -448,7 +457,7 @@ async function handleImage(res: ServerResponse, ownerId: string, file: string, s
   res.end(bytes)
 }
 
-export function createAlbumServer({ albums, ownerId: demoOwnerId, saveAlbums, users, photoStorage, collageStorage }: Options): Server {
+export function createAlbumServer({ albums, ownerId: demoOwnerId, saveAlbums, users, saveUsers, photoStorage, collageStorage }: Options): Server {
   // shortcut: sessions are process-local and capped; use a shared store before running multiple API instances.
   const sessions = new Map<string, { user: PublicUser; expires: number }>()
   const attempts = new Map<string, { count: number; expires: number }>()
@@ -526,6 +535,36 @@ export function createAlbumServer({ albums, ownerId: demoOwnerId, saveAlbums, us
         send(res, 200, user)
       }
       handleLogin().catch(fail)
+      return
+    }
+    if (url.pathname === "/api/signup" && req.method === "POST") {
+      const handleSignup = async () => {
+        if (!users || !saveUsers) { req.resume(); send(res, 501, { error: "sign up is not configured" }); return }
+        const raw = await readJson(req, res)
+        if (raw === undefined) return
+        const parsed = parseSignupInput(raw)
+        if ("error" in parsed) { send(res, 400, { error: parsed.error }); return }
+        const { name, email, password } = parsed.input
+        // Sign up shares the login throttle: hashing is as expensive as signing in.
+        const ip = req.socket.remoteAddress ?? "unknown"
+        const attempt = attempts.get(ip) ?? { count: 0, expires: Date.now() + 60_000 }
+        if (attempt.count >= 20 || loginWork >= 4 || (attempts.size >= 1000 && !attempts.has(ip))) {
+          res.setHeader("Retry-After", "60"); send(res, 429, { error: "too many attempts; retry in one minute" }); return
+        }
+        attempt.count++
+        attempts.set(ip, attempt)
+        if (emailTaken(users, email)) { send(res, 409, { error: "An account with this email already exists" }); return }
+        loginWork++
+        let hashed: Awaited<ReturnType<typeof hashPassword>>
+        try { hashed = await hashPassword(password) } finally { loginWork-- }
+        // Another request may have registered the same email while the password was being hashed.
+        if (emailTaken(users, email)) { send(res, 409, { error: "An account with this email already exists" }); return }
+        const created: User = { id: randomUUID(), username: email, email, name, role: "user", ...hashed }
+        users.push(created)
+        try { saveUsers(users) } catch (err) { users.pop(); throw err }
+        send(res, 201, toPublicUser(created))
+      }
+      handleSignup().catch(fail)
       return
     }
     if (url.pathname === "/api/logout" && req.method === "POST") {

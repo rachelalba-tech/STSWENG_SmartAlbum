@@ -1157,6 +1157,19 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .login-form button { min-height: 46px; margin-top: 24px; }
 .login-error { margin-top: 14px; }
 
+/* Sign up page */
+.login-switch { margin-top: 20px; color: var(--muted); font-size: 14px; text-align: left; }
+.login-notice {
+  margin-top: 18px;
+  padding: 10px 14px;
+  border: 1px solid var(--highlight);
+  border-radius: var(--r-sm);
+  background: var(--tint);
+  color: var(--accent-deep);
+  font-size: 14px;
+  text-align: left;
+}
+
 /* Polish */
 ::selection { background: var(--tint); }
 .am-card, .am-stat, .pu-item, .albums a, .album fieldset { box-shadow: var(--shadow-sm); }

@@ -7,9 +7,10 @@ import type { User } from "./api.ts"
 type LoginPageProps = {
   onLogin: (user: User) => void
   authenticate?: (username: string, password: string) => Promise<User>
+  notice?: string
 }
 
-export function LoginPage({ onLogin, authenticate = login }: LoginPageProps) {
+export function LoginPage({ onLogin, authenticate = login, notice }: LoginPageProps) {
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
@@ -49,9 +50,10 @@ export function LoginPage({ onLogin, authenticate = login }: LoginPageProps) {
           <div className="login-panel-content">
             <h2 id="login-title">Welcome back</h2>
             <p className="login-intro">Enter your details to continue to your photo library.</p>
+            {notice && <p className="login-notice" role="status">{notice}</p>}
 
             <form className="login-form" onSubmit={handleSubmit}>
-              <label htmlFor="login-username">Username</label>
+              <label htmlFor="login-username">Email or username</label>
               <input
                 id="login-username"
                 name="username"
@@ -83,6 +85,8 @@ export function LoginPage({ onLogin, authenticate = login }: LoginPageProps) {
                 {submitting ? "Signing in…" : "Sign in"}
               </button>
             </form>
+
+            <p className="login-switch">No account yet? <a href="#/signup">Sign up</a></p>
           </div>
         </div>
       </section>
