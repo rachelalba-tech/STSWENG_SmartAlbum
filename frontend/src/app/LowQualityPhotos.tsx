@@ -18,7 +18,7 @@ export function LowQualityPhotos({
   const [busyPhotoId, setBusyPhotoId] = useState<string | null>(null)
   const [bulkDeleting, setBulkDeleting] = useState(false)
   const [retryingPhotoId, setRetryingPhotoId] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState(false)
+  const [confirmedTargets, setConfirmedTargets] = useState<string | null>(null)
   // Key cached quality/errors by photo.src so rotating or replacing an image invalidates stale pixels.
   const [qualityBySrc, setQualityBySrc] = useState<Record<string, PhotoQuality>>({})
   const [failedBySrc, setFailedBySrc] = useState<Record<string, string>>({})
@@ -52,6 +52,8 @@ export function LowQualityPhotos({
     () => flaggedPhotos.filter(({ photo }) => !keptIds.has(photo.id)),
     [flaggedPhotos, keptIds],
   )
+  const currentTargets = JSON.stringify(pendingPhotos.map(({ photo }) => [photo.id, photo.src]))
+  const confirming = confirmedTargets === currentTargets
 
   const failedPhotos = useMemo(
     () => activePhotos.filter((photo) => Boolean(failedBySrc[photo.src])),
@@ -66,7 +68,7 @@ export function LowQualityPhotos({
     scanRunRef.current = runId
     setVisible(true)
     setLoading(true)
-    setConfirming(false)
+    setConfirmedTargets(null)
     setError(null)
     setStatus("")
     setActiveIndex(0)
@@ -115,7 +117,7 @@ export function LowQualityPhotos({
   async function removeOne(photo: Photo) {
     setBusyPhotoId(photo.id)
     setError(null)
-    setConfirming(false)
+    setConfirmedTargets(null)
     try {
       if (albumId) {
         await removePhotoFromAlbum(albumId, photo.id)
@@ -144,10 +146,10 @@ export function LowQualityPhotos({
 
   async function removeAllPending() {
     const targets = pendingPhotos.map(({ photo }) => photo)
-    if (targets.length === 0) return
+    if (!confirming || targets.length === 0) return
     setBulkDeleting(true)
     setError(null)
-    setConfirming(false)
+    setConfirmedTargets(null)
 
     const removedNow: string[] = []
     let firstError: string | null = null
@@ -209,7 +211,7 @@ export function LowQualityPhotos({
           <button
             type="button"
             className="lq-button lq-button--danger"
-            onClick={() => setConfirming(true)}
+            onClick={() => setConfirmedTargets(currentTargets)}
             disabled={busy || pendingPhotos.length === 0}
           >
             {albumId
@@ -259,7 +261,7 @@ export function LowQualityPhotos({
           >
             {albumId ? "Confirm remove all flagged" : "Confirm delete all flagged"}
           </button>
-          <button type="button" className="lq-button" onClick={() => setConfirming(false)} disabled={loading || busy}>
+          <button type="button" className="lq-button" onClick={() => setConfirmedTargets(null)} disabled={loading || busy}>
             Cancel
           </button>
         </div>

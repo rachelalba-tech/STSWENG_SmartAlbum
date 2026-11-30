@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, expect, test, vi } from "vitest"
-import type { Photo } from "../src/app/api.ts"
+import { API_URL, type Photo } from "../src/app/api.ts"
 import {
   compareFingerprints,
   extractImageFingerprint,
@@ -235,7 +235,7 @@ test("gallery deletion removes a similar photo from the library and drops its se
 
   await waitFor(() => expect(screen.getByText("No visually similar photos found.")).toBeTruthy())
   expect(fetchMock).toHaveBeenCalledWith(
-    "/api/photos/s2",
+    `${API_URL}/api/photos/s2`,
     expect.objectContaining({ method: "DELETE", credentials: "include" }),
   )
   expect(onPhotosChanged).toHaveBeenCalledOnce()

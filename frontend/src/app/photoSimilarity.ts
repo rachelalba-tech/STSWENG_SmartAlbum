@@ -161,6 +161,8 @@ export function groupSimilarPhotos(
   if (n < 2) return []
 
   const parent = Array.from({ length: n }, (_, index) => index)
+  const scoreSum = new Float64Array(n)
+  const scoreCount = new Uint32Array(n)
   const find = (x: number): number => {
     let root = x
     while (parent[root] !== root) root = parent[root]
@@ -172,20 +174,23 @@ export function groupSimilarPhotos(
     }
     return root
   }
-  const unite = (a: number, b: number) => {
+  const unite = (a: number, b: number, score: number) => {
     const ra = find(a)
     const rb = find(b)
-    if (ra !== rb) parent[rb] = ra
+    if (ra !== rb) {
+      parent[rb] = ra
+      scoreSum[ra] += scoreSum[rb]
+      scoreCount[ra] += scoreCount[rb]
+    }
+    scoreSum[ra] += score
+    scoreCount[ra]++
   }
 
-  const matchingPairs: Array<{ i: number; j: number; score: number }> = []
+  // shortcut: compare every pair; index fingerprints if libraries outgrow in-browser scans.
   for (let i = 0; i < n; i += 1) {
     for (let j = i + 1; j < n; j += 1) {
       const match = compareFingerprints(unique[i].fingerprint, unique[j].fingerprint)
-      if (match.similar) {
-        unite(i, j)
-        matchingPairs.push({ i, j, score: match.score })
-      }
+      if (match.similar) unite(i, j, match.score)
     }
   }
 
@@ -197,19 +202,10 @@ export function groupSimilarPhotos(
     else membersByRoot.set(root, [i])
   }
 
-  const pairScoresByRoot = new Map<number, number[]>()
-  for (const pair of matchingPairs) {
-    const root = find(pair.i)
-    const list = pairScoresByRoot.get(root)
-    if (list) list.push(pair.score)
-    else pairScoresByRoot.set(root, [pair.score])
-  }
-
   const groups: SimilarPhotoGroup[] = []
   for (const [root, indices] of membersByRoot) {
     if (indices.length < 2) continue
-    const scores = pairScoresByRoot.get(root) ?? []
-    const average = scores.length > 0 ? scores.reduce((sum, s) => sum + s, 0) / scores.length : SIMILARITY_THRESHOLD
+    const average = scoreSum[root] / scoreCount[root]
     const items = indices
       .map((index) => ({
         photo: unique[index].photo,

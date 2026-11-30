@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, expect, test, vi } from "vitest"
-import type { Photo } from "../src/app/api.ts"
+import { API_URL, type Photo } from "../src/app/api.ts"
 import { LowQualityPhotos } from "../src/app/LowQualityPhotos.tsx"
 import { getLowQualityReasons, scoreImagePixels } from "../src/app/photoQuality.ts"
 
@@ -184,16 +184,23 @@ test("gallery bulk delete removes all unkept flagged photos from library after c
 
   expect(await screen.findByText("3 photos flagged")).toBeTruthy()
 
-  // Keep the first flagged photo so only 2 are pending bulk deletion.
-  fireEvent.click(screen.getAllByRole("button", { name: "Keep photo" })[0])
+  const keepCard = within(screen.getByText("Tiny thumbnail").closest("article")!)
+  fireEvent.click(keepCard.getByRole("button", { name: "Keep photo" }))
+  fireEvent.click(screen.getByRole("button", { name: "Delete all flagged (2)" }))
+  fireEvent.click(screen.getByRole("button", { name: "Undo keep" }))
+  expect(screen.queryByRole("button", { name: "Confirm delete all flagged" })).toBeNull()
+  expect(fetchMock).not.toHaveBeenCalled()
+  fireEvent.click(keepCard.getByRole("button", { name: "Keep photo" }))
   fireEvent.click(screen.getByRole("button", { name: "Delete all flagged (2)" }))
   fireEvent.click(screen.getByRole("button", { name: "Confirm delete all flagged" }))
 
   await waitFor(() => expect(onPhotosChanged).toHaveBeenCalledOnce())
   expect(fetchMock).toHaveBeenCalledTimes(2)
-  for (const call of fetchMock.mock.calls) {
-    expect(call[0]).toMatch(/^\/api\/photos\//)
-    expect(call[1]).toMatchObject({ method: "DELETE", credentials: "include" })
+  for (const id of ["blurry", "backlit"]) {
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${API_URL}/api/photos/${id}`,
+      expect.objectContaining({ method: "DELETE", credentials: "include" }),
+    )
   }
   expect(screen.getByText("1 photo flagged")).toBeTruthy()
 })
