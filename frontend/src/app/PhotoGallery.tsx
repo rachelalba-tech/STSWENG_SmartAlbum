@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Check, ChevronLeft, ChevronRight, Grid3X3, Maximize2, RotateCcw, RotateCw, Undo2 } from "lucide-react"
+import { Check, ChevronLeft, ChevronRight, Grid3X3, Maximize2, RotateCcw, RotateCw, Trash2, Undo2 } from "lucide-react"
 import "../styles/styles.css"
 import { addPhotosToAlbum, type Album, type Photo } from "./api.ts"
 import { analyzePhoto, type PhotoQuality } from "./photoQuality.ts"
@@ -15,6 +15,7 @@ type PhotoGalleryProps = {
   emptyTitle?: string
   emptyDescription?: string
   onRemove?: (photoId: string) => void
+  onDelete?: (photoId: string) => Promise<void>
   onSaveRotation?: (photo: Photo, degrees: number) => Promise<void>
   busy?: boolean
 }
@@ -34,6 +35,7 @@ export function PhotoGallery({
   emptyTitle = "No photos yet",
   emptyDescription = "Upload photos and they will appear here.",
   onRemove,
+  onDelete,
   onSaveRotation,
   busy = false,
 }: PhotoGalleryProps) {
@@ -51,6 +53,12 @@ export function PhotoGallery({
   const [addedToByPhoto, setAddedToByPhoto] = useState<Record<string, string[]>>({})
   const [addError, setAddError] = useState<string | null>(null)
   const [addStatus, setAddStatus] = useState<{ message: string; albumId: string } | null>(null)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>({})
+  const [deleteNotice, setDeleteNotice] = useState<string | null>(null)
+  const toDelete = selectedIds.filter((id) => photos.some((photo) => photo.id === id))
   const safeIndex = Math.min(selectedIndex, Math.max(photos.length - 1, 0))
 
   const goToIndex = (index: number) => {
@@ -130,6 +138,44 @@ export function PhotoGallery({
     } finally {
       setAddingPhotoId(null)
     }
+  }
+
+  const toggleSelected = (id: string) => {
+    setConfirmingDelete(false)
+    setSelectedIds((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]))
+  }
+
+  async function deleteSelected() {
+    if (!onDelete || deleting || toDelete.length === 0) return
+    const batch = [...toDelete]
+    setDeleting(true)
+    setConfirmingDelete(false)
+    setDeleteNotice(null)
+    setDeleteErrors({})
+    const failed: Record<string, string> = {}
+    let next = 0
+    const lane = async () => {
+      while (next < batch.length) {
+        const id = batch[next++]
+        try {
+          await onDelete(id)
+        } catch (err) {
+          failed[id] = err instanceof Error ? err.message : "Delete failed"
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(3, batch.length) }, lane))
+    const failedCount = Object.keys(failed).length
+    const deletedCount = batch.length - failedCount
+    // Failed photos stay selected so they can be retried, never dropped.
+    setSelectedIds(batch.filter((id) => failed[id] !== undefined))
+    setDeleteErrors(failed)
+    setDeleteNotice(
+      failedCount === 0
+        ? `Deleted ${deletedCount} photo${deletedCount !== 1 ? "s" : ""}.`
+        : `Deleted ${deletedCount} of ${batch.length}. ${failedCount} failed and can be retried.`,
+    )
+    setDeleting(false)
   }
 
   const selected = photos[safeIndex]
@@ -242,6 +288,8 @@ export function PhotoGallery({
         )}
       </div>
 
+      {deleteNotice && <p role="status" className="pg-delete-status">{deleteNotice}</p>}
+
       {photos.length === 0 ? (
         <div className="pg-empty">
           <Grid3X3 size={32} aria-hidden="true" />
@@ -324,9 +372,48 @@ export function PhotoGallery({
           )}
         </div>
       ) : view === "grid" ? (
+        <>
+        {onDelete && (
+          <div className="pg-delete-bar" role="group" aria-label="Delete photos">
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => setSelectedIds(toDelete.length === photos.length ? [] : photos.map((photo) => photo.id))}
+            >
+              {toDelete.length === photos.length ? "Clear selection" : "Select all"}
+            </button>
+            {(toDelete.length > 0 || deleting) && !confirmingDelete && (
+              <button type="button" className="pg-delete-btn" disabled={deleting || busy} onClick={() => setConfirmingDelete(true)}>
+                <Trash2 size={15} aria-hidden="true" />
+                {deleting ? "Deleting…" : `Delete ${toDelete.length} photo${toDelete.length !== 1 ? "s" : ""}`}
+              </button>
+            )}
+            {confirmingDelete && (
+              <>
+                <span>
+                  Delete {toDelete.length} photo{toDelete.length !== 1 ? "s" : ""} from your library? They also leave any albums. This can't be undone.
+                </span>
+                <button type="button" className="pg-delete-btn pg-delete-btn--danger" disabled={deleting || busy} onClick={() => void deleteSelected()}>
+                  Confirm delete
+                </button>
+                <button type="button" className="pg-delete-btn" onClick={() => setConfirmingDelete(false)}>Cancel</button>
+              </>
+            )}
+          </div>
+        )}
         <ul className="pg-grid">
           {photos.map((photo, index) => (
             <li key={photo.id}>
+              {onDelete && (
+                <input
+                  type="checkbox"
+                  className="pg-select"
+                  aria-label={`Select ${photo.title || `photo ${index + 1}`}`}
+                  checked={toDelete.includes(photo.id)}
+                  disabled={deleting}
+                  onChange={() => toggleSelected(photo.id)}
+                />
+              )}
               <button
                 type="button"
                 className="pg-tile"
@@ -340,10 +427,12 @@ export function PhotoGallery({
                 />
                 <span>{photo.title || `Photo ${index + 1}`}</span>
               </button>
+              {deleteErrors[photo.id] && <span className="pg-delete-error">Failed: {deleteErrors[photo.id]}</span>}
               {onRemove && <button disabled={busy} onClick={() => onRemove(photo.id)}>Remove {photo.title || "photo"} from album</button>}
             </li>
           ))}
         </ul>
+        </>
       ) : (
         <div className="pg-single" aria-live="polite">
           <div className="pg-single-meta">
