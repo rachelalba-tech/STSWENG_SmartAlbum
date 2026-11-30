@@ -55,6 +55,9 @@ Planned parts (from `PROPOSAL.md`): web front end, back-end server, photo analys
   GIF, or WebP files (10 MB each) either directly to the photo library (default, works with zero
   albums) or into an existing album (US #9; PRs #14 and #37). The gallery
   toggles a grid and a single photo, with arrow keys in single view (US #10, Alwayne, PR #15).
+  In the library grid, users can select and permanently delete photos after confirmation (PR #46;
+  US #28). Deletion removes all owned memberships and unreferenced files; saved collages retain
+  missing slots. Failed deletes stay selected for retry.
   Single view also supports 90° rotation with save and revert (US #17; PR #34).
   Saving re-encodes static images and does not preserve embedded metadata; animated images cannot be saved.
 - **Back end:** `server/src/`. Node.js HTTP (no framework or package dependencies) on port 3000,

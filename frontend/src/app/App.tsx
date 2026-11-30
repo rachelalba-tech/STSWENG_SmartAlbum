@@ -12,6 +12,7 @@ import { albumIdFromHash, pageFromHash, previewAlbumIdFromHash } from "./route.t
 import { AlbumManager } from "./AlbumManager.tsx"
 import type { ManagedAlbum } from "./AlbumManager.tsx"
 import { useCollages } from "./useCollages.ts"
+import { deletePhoto } from "./photoApi.ts"
 
 function useHash() {
   const [hash, setHash] = useState(() => window.location.hash)
@@ -322,6 +323,9 @@ function PhotosRoute() {
     <PhotoGallery photos={photos} albums={albums} onSaveRotation={async (photo, degrees) => {
       const saved = await saveRotatedPhoto(photo, degrees)
       setPhotos((prev) => (prev ? replaceRotatedPhoto(prev, photo.src, saved) : prev))
+    }} onDelete={async (photoId) => {
+      await deletePhoto(photoId)
+      setPhotos((prev) => (prev ? prev.filter((p) => p.id !== photoId) : prev))
     }} />
   </>
 }

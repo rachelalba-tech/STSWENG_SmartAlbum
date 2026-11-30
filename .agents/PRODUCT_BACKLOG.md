@@ -591,7 +591,7 @@ AC2: System checks the database for any existing accounts with the same email. I
 
 As a user I want to be able to delete pictures I have uploaded from the gallery view of the application so that I can clear up any unwanted photos
 
-- **Status:** -
+- **Status:** Done (PR #46) — confirmed gallery deletion removes the photo and its owned album memberships.
 - **Estimate or Story Points:** 3
 - **Priority:** High
 - **Taken by:** Natt

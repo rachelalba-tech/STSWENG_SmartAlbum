@@ -81,6 +81,20 @@ test("shows an upload path when the gallery is empty", () => {
   expect(screen.getByRole("link", { name: "Upload photos" }).getAttribute("href")).toBe("#/upload")
 })
 
+test("changing the gallery selection requires a fresh deletion confirmation", async () => {
+  const onDelete = vi.fn().mockResolvedValue(undefined)
+  render(<PhotoGallery photos={photos} onDelete={onDelete} />)
+  fireEvent.click(screen.getByRole("checkbox", { name: "Select First photo" }))
+  fireEvent.click(screen.getByRole("button", { name: "Delete 1 photo" }))
+  fireEvent.click(screen.getByRole("button", { name: "Select all" }))
+  expect(screen.queryByRole("button", { name: "Confirm delete" })).toBeNull()
+  expect(onDelete).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole("button", { name: "Delete 3 photos" }))
+  fireEvent.click(screen.getByRole("button", { name: "Confirm delete" }))
+  await screen.findByText("Deleted 3 photos.")
+  expect(onDelete.mock.calls.flat()).toEqual(["one", "two", "three"])
+})
+
 test("single view shows counter-clockwise and clockwise rotate buttons in the stage border and allows reverting", () => {
   render(<PhotoGallery photos={photos} onSaveRotation={vi.fn()} />)
 

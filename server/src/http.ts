@@ -705,6 +705,18 @@ export function createAlbumServer({ albums, ownerId: demoOwnerId, saveAlbums, us
       return
     }
 
+    const photoDelete = url.pathname.match(/^\/api\/photos\/([^/]+)$/)
+    if (photoDelete && req.method === "DELETE") {
+      const photoId = safeDecode(photoDelete[1])
+      if (photoId === null) {
+        req.resume()
+        send(res, 400, { error: "bad photo id" })
+        return
+      }
+      handleDeletePhoto(req, res, ownerId, photoId, photoStorage).catch(fail)
+      return
+    }
+
     if (url.pathname === "/api/photos/duplicates" && req.method === "GET") {
       const albumId = url.searchParams.get("albumId") ?? undefined
       handleDuplicateGroups(req, res, albums, ownerId, albumId, photoStorage).catch(fail)
@@ -836,6 +848,34 @@ function detachAlbumUploads(storage: PhotoStorage, ownerId: string, albumId: str
       ? { ...photo, albumId: "" }
       : photo,
   ))
+}
+
+async function handleDeletePhoto(
+  req: IncomingMessage,
+  res: ServerResponse,
+  ownerId: string,
+  photoId: string,
+  storage: PhotoStorage | undefined,
+) {
+  req.resume()
+  if (!storage) {
+    send(res, 501, { error: "uploads are not configured" })
+    return
+  }
+  const matches = storage.photos.filter((p) => p.id === photoId && p.ownerId === ownerId)
+  if (matches.length === 0) {
+    send(res, 404, { error: "photo not found" })
+    return
+  }
+  if (matches.length > 1) {
+    send(res, 409, { error: "photo id is ambiguous; nothing was removed" })
+    return
+  }
+  // The library list shows one entry per file, so deleting must clear every album membership
+  // (record) that shares the file. The bytes go only once no remaining record references them.
+  removeLibraryUploads(storage, ownerId, new Set([matches[0].file]))
+  res.writeHead(204)
+  res.end()
 }
 
 async function handleDuplicateGroups(
