@@ -76,6 +76,7 @@ Library Copies Preserve Source Order And Work In Collages
     Select From List By Value    css:.album-export-controls select    html
     Click Button    xpath://button[normalize-space()='Download HTML']
     Wait Until Page Contains    Downloaded Copied-photo-collage.html
+    Execute Javascript    window.scrollTo(0, 0);
     Click Link    Back to album
     Wait Until Element Is Visible    css:.pg-tile
     Click Button    xpath:(//button[normalize-space()='Remove sample from album'])[1]
