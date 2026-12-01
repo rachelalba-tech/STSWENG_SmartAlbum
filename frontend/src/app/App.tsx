@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { addPhotosToAlbum, createAlbum, deleteAlbum, fetchAlbum, fetchAlbums, fetchPhotos, fetchSession, logout, removePhotoFromAlbum, reorderAlbumPhotos, saveAlbumGrade, saveGradedPhoto, savePhotoDetails, saveRotatedPhoto, updateAlbum } from "./api.ts"
+import { addPhotosToAlbum, createAlbum, deleteAlbum, fetchAlbum, fetchAlbums, fetchPhotos, fetchSession, logout, removePhotoFromAlbum, reorderAlbumPhotos, saveAlbumGrade, saveCroppedPhoto, saveGradedPhoto, savePhotoDetails, saveRotatedPhoto, updateAlbum } from "./api.ts"
 import type { Album, Photo, User } from "./api.ts"
 import { LoginPage } from "./LoginPage.tsx"
 import { SignUpPage } from "./SignUpPage.tsx"
@@ -226,6 +226,11 @@ function AlbumRoute({ id, preview = false, canLabel }: { id: string; preview?: b
               const saved = await saveGradedPhoto(photo, grading)
               setPhotos((prev) => replaceRotatedPhoto(prev, photo.src, saved))
               setLibrary((prev) => (prev ? replaceRotatedPhoto(prev, photo.src, saved) : prev))
+            }}
+            onCrop={async (photo, crop) => {
+              const saved = await saveCroppedPhoto(photo, crop)
+              setPhotos((prev) => replaceRotatedPhoto(prev, photo.src, saved))
+              setLibrary((prev) => prev ? replaceRotatedPhoto(prev, photo.src, saved) : prev)
             }}
             onSaveDetails={async (photo, title, description) => {
               const saved = await savePhotoDetails(photo.id, title, description)
