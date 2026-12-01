@@ -60,6 +60,8 @@ Planned parts (from `PROPOSAL.md`): web front end, back-end server, photo analys
   missing slots. Failed deletes stay selected for retry.
   Single view supports 90° rotation (US #17; PR #34) and per-photo color grading (US #19; PR #47),
   with live preview, save and revert in the gallery and albums.
+  Album single view also supports cropping static photos with keyboard-accessible edge controls
+  and an in-place preview (US #16). Saving replaces the library image and all owned copies.
   Single view also edits each photo's title/caption (PR #43; US #18); the grid and single view
   display the caption. `PATCH /api/photos/:id` updates all owned memberships of that upload.
   Saving re-encodes static images and does not preserve embedded metadata; animated images cannot be saved.
@@ -131,7 +133,7 @@ Planned parts (from `PROPOSAL.md`): web front end, back-end server, photo analys
   `POST /api/signup` creates regular accounts with case-insensitive, unverified emails and shares
   the login throttle (US #27; PR #47). Configure `SMARTALBUM_DATA_DIR` on a persistent backend disk
   and migrate existing stores before switching. Admin-user management and sharing are not
-  implemented (US #24/#25). Photo cropping is not implemented.
+  implemented (US #24/#25).
   Template collages and saved-collage editing are implemented (PR #22; US #21, with template geometry
   defects corrected on this branch). Collaboration and album cover selection remain page-local prototypes.
 - **Tests:** frontend tests live in `frontend/test/`, outside `src/`. `frontend/vite.config.ts`
