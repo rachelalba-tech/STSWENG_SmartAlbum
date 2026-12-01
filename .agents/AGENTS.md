@@ -60,6 +60,9 @@ Planned parts (from `PROPOSAL.md`): web front end, back-end server, photo analys
   missing slots. Failed deletes stay selected for retry.
   Single view supports 90° rotation (US #17; PR #34) and per-photo color grading (US #19; PR #47),
   with live preview, save and revert in the gallery and albums.
+  Album color grading (US #20) saves a non-destructive look through `PATCH /api/albums/:id/grade`.
+  The look applies to that album's photos, saved-collage preview, and rendered downloads, not the
+  library originals or other albums. Reset returns the album to its original look.
   Album single view also supports cropping static photos with keyboard-accessible edge controls
   and an in-place preview (US #16). Saving replaces the library image and all owned copies.
   Single view also edits each photo's title/caption (PR #43; US #18); the grid and single view

@@ -1,5 +1,5 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs"
-import type { Album } from "./albums.ts"
+import { isAlbumGrading, type Album } from "./albums.ts"
 
 function isAlbum(value: unknown): value is Album {
   if (typeof value !== "object" || value === null) return false
@@ -9,7 +9,8 @@ function isAlbum(value: unknown): value is Album {
     album.id !== "" &&
     typeof album.title === "string" &&
     typeof album.ownerId === "string" &&
-    (album.description === undefined || typeof album.description === "string")
+    (album.description === undefined || typeof album.description === "string") &&
+    (album.grading === undefined || isAlbumGrading(album.grading))
   )
 }
 

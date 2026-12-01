@@ -74,6 +74,7 @@ export type Album = {
   title: string
   ownerId: string
   description?: string
+  grading?: ColorGrading
 }
 
 export type Photo = {
@@ -250,6 +251,17 @@ export async function createAlbum(title: string, description = ""): Promise<Albu
 
 export async function updateAlbum(id: string, title: string, description: string): Promise<Album> {
   return writeAlbum(`/${encodeURIComponent(id)}`, "PATCH", title, description)
+}
+
+export async function saveAlbumGrade(id: string, grading: ColorGrading): Promise<Album> {
+  const res = await apiFetch(`${API_URL}/api/albums/${encodeURIComponent(id)}/grade`, {
+    method: "PATCH", headers: { "content-type": "application/json" },
+    body: JSON.stringify(isNeutral(grading) ? null : grading),
+  })
+  if (!res.ok) throw new Error("Could not save album color grading")
+  const album: unknown = await res.json()
+  if (!isAlbum(album)) throw new Error("Could not read saved album color grading")
+  return album
 }
 
 async function writeAlbum(path: string, method: string, title: string, description: string): Promise<Album> {

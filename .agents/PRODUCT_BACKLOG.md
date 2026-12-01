@@ -407,7 +407,7 @@ As a user, I want to adjust the color grading of individual photos using the sys
 
 As a user, I want to apply consistent color grading across my entire album so that all photos have a consistent look
 
-- **Status:** Not implemented.
+- **Status:** Done — preview, save, and reset an album-only color look shared by every album photo and saved-collage preview/export.
 - **Estimate or Story Points:** 5
 - **Priority:** Low
 - **Taken by:** Joed

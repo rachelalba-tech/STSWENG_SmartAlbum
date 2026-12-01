@@ -11,6 +11,8 @@ type ColorGradingPanelProps = {
   saving?: boolean
   error?: string | null
   saved?: boolean
+  pending?: boolean
+  album?: boolean
   onChange: (key: GradingKey, value: number) => void
   onRevert: () => void
   onSave: () => void
@@ -24,11 +26,12 @@ export function ColorGradingPanel({
   saving = false,
   error = null,
   saved = false,
+  pending = !isNeutral(grading),
+  album = false,
   onChange,
   onRevert,
   onSave,
 }: ColorGradingPanelProps) {
-  const pending = !isNeutral(grading)
   const locked = disabled || saving
 
   return (
@@ -68,7 +71,7 @@ export function ColorGradingPanel({
           </button>
         </div>
       )}
-      {pending && <p className="cg-note">Saving replaces the image and removes embedded metadata.</p>}
+      {pending && <p className="cg-note">{album ? "This look applies only to this album. Original photos are unchanged." : "Saving replaces the image and removes embedded metadata."}</p>}
 
       {error && <p role="alert" className="cg-error">{error}</p>}
       {saved && !pending && !error && <p role="status" className="cg-status">Color grading saved</p>}
