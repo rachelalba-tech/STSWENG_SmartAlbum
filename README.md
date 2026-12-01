@@ -1,142 +1,50 @@
-# STSWENG SMART ALBUM 
+# US25 — Complete Photo Management Feature
 
-## Project Setup Guide
+This is a focused source overlay for the existing SmartAlbum project. It is not a second application and does not include the whole `main` repository.
 
-## Prerequisites
+## Included US25 functionality
 
-Before running the project, install the following:
+- Any signed-in standard user or admin can view the shared photo library, including photos uploaded by other accounts.
+- Any signed-in user can upload one or multiple photos to an album they can access (existing `PhotoUpload` and upload API are retained from the base project).
+- Add any existing photo from the shared library to one of the signed-in user's albums without removing its existing album memberships.
+- Edit the title and caption/details of any photo in the shared library, regardless of which account originally uploaded it. Changes are synchronized across every album membership that points to the same stored image file.
+- Remove any photo from an album owned by the signed-in user without deleting it from the shared library.
+- Permanently delete any photo from the shared library, regardless of uploader. All album membership records for that stored file are removed and its file bytes are deleted.
+- Every photo API operation requires a valid signed-in session. The server does not trust an owner ID supplied by the browser; photo-level authorization is intentionally shared across all authenticated accounts.
+- Album administration remains separate: creating, renaming, and deleting albums remains governed by the existing admin/album-owner rules. Regular users do not gain permission to administer another user's albums.
 
-- [Node.js (LTS)](https://nodejs.org/en/download)
-- [Git](https://git-scm.com/downloads)
-- [Visual Studio Code](https://code.visualstudio.com/) (recommended)
+## Important permission behavior
 
-Verify that Node.js, npm, and Git are installed:
+This version implements the requested shared-library policy: **all authenticated users can modify all photos**. This is not an owner-only permission model. A regular user can edit or permanently delete a photo originally uploaded by another user. Permanent deletion affects the shared photo everywhere it appears, so this is a broad destructive permission by design.
 
-```bash
-node -v
-npm -v
-git --version
-```
+Albums themselves are still owner-scoped for browsing and administration. Users can manage any photo from the shared `All Photos` library and can add shared-library photos to their own albums. They can remove a photo from an album they own, but they cannot administer another user's album.
 
-## 1. Clone the Repository
+## Apply to the main project
 
-Clone the repository from GitHub:
+Copy the contents of `US25/` into the repository root, preserving paths and allowing the listed files to be replaced. The feature uses the existing project files `PhotoUpload.tsx`, `photo-store.ts`, login/session code, and upload route; those are intentionally not duplicated here because US25 does not need to replace them.
 
-```bash
-git clone https://github.com/rachell-code/STSWENG_SmartAlbum.git 
-```
+The overlay includes an updated `photos.ts` because the shared photo-library query and album-removal helper must no longer filter by the uploader's ID. It also includes updated integration tests that reflect the shared-library authorization policy.
 
-Navigate to the project directory:
+## Run tests
 
-```bash
-cd STSWENG_SmartAlbum
-```
-
-## 2. Install Frontend Dependencies
-
-Navigate to the frontend directory:
+From `server/`:
 
 ```bash
-cd frontend
+npm test
 ```
 
-Install the dependencies:
+The included tests verify that a standard signed-in user can list, view, edit, add to an album, remove from their album, and permanently delete photos originally uploaded by another account. They also verify that edits propagate to all album memberships for the same stored file, deletion removes every membership, and unauthenticated requests remain rejected.
+
+From `frontend/` (after dependencies are installed):
 
 ```bash
-npm install
+npm run build
 ```
 
-## 3. Run the Frontend 
+## Scope note: sharing
 
-In the frontend terminal, run:
+The official US25 row in `[STSWENG] Mastersheet(2).pdf` defines add-to-album, upload, delete, and edit. It does not specify a separate share-to-recipient workflow. The shared-library policy here means all signed-in accounts can access and modify the same photo library; it is not a private invite/link-sharing system.
 
-```bash
-npm run dev
-```
+## Delete behavior
 
-The frontend should start at:
-
-http://localhost:5173/
-
-## 4. Run the album API
-
-The album list needs the API. In a second terminal, from the project root:
-
-```bash
-cd server
-npm start
-```
-
-The API listens at http://localhost:3000. `npm run dev` proxies `/api` to it.
-
-Sign in with demo administrator `test` / `tester123`. Users are loaded from
-`server/data/users.json`; passwords are scrypt hashes, not plaintext. Sessions are HTTP-only
-cookies, expire after 8 hours, and are revoked by logout or an API restart. Only administrators
-create and label albums. All album/photo/collage access is scoped to the authenticated account.
-
-Anyone can sign up for a regular account. Email addresses are used for sign-in, not verified.
-The seed account is for demonstrations only: change its credentials before public deployment.
-There is no user-management UI. Provision administrators manually with a unique `id`,
-`username`, `role` (`admin` or `user`), a random 16-byte hexadecimal `salt`, and a 64-byte
-hexadecimal `passwordHash` produced by Node's `scrypt(password, salt, 64)` defaults.
-Existing plaintext user files must be migrated before starting this version; invalid files fail closed.
-
-Local dev/preview use the loopback API proxy. For separate HTTPS hosts, build with `VITE_API_URL`
-pointing to the API and allow third-party cookies; HTTPS is required for cross-site sessions.
-The API allows the production and staging frontend origins and loopback HTTP origins. Prefer a same-origin
-reverse proxy if the browser blocks third-party cookies. Forward `X-Forwarded-Proto: https` only
-from a trusted proxy. Sessions and rate limits are process-local; use one API instance until a
-shared session store is added. Album stores remain JSON files, not crash-atomic multi-file transactions.
-
-On `main` pushes, CI triggers the Render staging deploy hooks after all tests pass. Before
-approving the `production` job, check that both staging services are healthy at the tested
-commit and that it is still the latest commit on `main`. A successful hook only submits the
-deployment. Disable Render auto-deploy for these services so it cannot bypass CI or production
-approval. Set `SMARTALBUM_DATA_DIR` to the backend's persistent disk mount. Migrate existing
-albums, users, photos, collages, and uploads to that directory before switching. On an empty disk
-the server copies the bundled album and user seeds once; it never overwrites existing stores.
-
-## Photo management and sharing
-
-Both regular users and administrators can manage their own photos. Only administrators can
-create and label albums. Linking to an album does **not** grant another account access;
-user-to-user sharing and invitations are not implemented.
-
-| Action | Authenticated API | Effect |
-|---|---|---|
-| Upload | `POST /api/photos` or `POST /api/albums/:albumId/photos` | Save new image bytes to the library or directly to an owned album. |
-| Add existing photos | `PATCH /api/albums/:albumId/photos` | Add owned library photos without moving them out of other albums. |
-| Remove from album | `DELETE /api/albums/:albumId/photos/:photoId` | Detach this membership; keep the image in the library. |
-| Edit title or caption | `PATCH /api/photos/:photoId` | Update details in the library and all owned copies of the photo. |
-| Permanently delete | `DELETE /api/photos/:photoId` | Remove the photo from the library and all owned albums; keep bytes only if another record still references them. |
-
-## 5. Run checks
-
-Use Node 22. In `frontend/`, run `npm test`, `npm run lint` and `npm run build`.
-In `server/`, run `npm test`.
-
-For the browser gate, install Python 3.12+ and Chrome, then run from the project root:
-
-```bash
-npm ci --prefix frontend
-python -m pip install -r tests/requirements.txt
-node --experimental-strip-types tests/run-browser.mjs
-```
-
-The harness starts its own disposable API and built frontend on loopback ports. It forces the
-local API even if `.env` names a deployed server; no development server or seeded data is used.
-It runs the headless Chrome suite and checks persisted image bytes. Temporary stores are removed
-on exit. Selenium Manager downloads a matching driver when needed (network access required).
-
-For a virtual environment, pass its Python executable as the first argument to the Node command,
-or set `ROBOT_PYTHON`. `ROBOT_BROWSER=chrome` runs headed Chrome instead of headless Chrome.
-Reports, screenshots and `api.log` are written to ignored `tests/results/`; CI uploads these
-as `robot-browser-results` for seven days. Browser tests are destructive only to their temporary
-data: do not point the suites at a deployed app or your regular development data.
-
-Coverage includes album creation/details, JPG/PNG/GIF/WebP uploads, mixed-validity selection,
-size rejection, queue removal, refresh persistence, saved order, copied-photo collages,
-grid/single membership removal, album deletion preserving library files, and session/logout.
-The checked-in fixtures and ZIP are retained; the WebP file is named `sample.WEBP`.
-
-# STSWENG_PhotoAlbumManager
+`Remove from album` clears only the selected album membership and keeps the photo in the shared library. `Delete permanently` removes every membership record for the stored file and deletes the uploaded file bytes. Any signed-in user can perform either operation on photos in the shared library, subject to the album-owner rule for removing a membership from an album.
