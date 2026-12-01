@@ -8,24 +8,27 @@ import { fileURLToPath } from "node:url"
 import { createAlbumServer } from "../src/http.ts"
 import { authenticateUser, type User } from "../src/users.ts"
 import { loadUsers } from "../src/user-store.ts"
+import { loadAlbums, saveAlbums } from "../src/store.ts"
 
 const salt = "a".repeat(32)
-const users: User[] = ["admin", "member"].map((id) => ({ id, username: id, role: id === "admin" ? "admin" : "user", salt, passwordHash: scryptSync("password", salt, 64).toString("hex") }))
+const users: User[] = ["admin", "member", "outsider"].map((id) => ({ id, username: id, role: id === "admin" ? "admin" : "user", salt, passwordHash: scryptSync("password", salt, 64).toString("hex") }))
 const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
 
-async function fixture(run: (base: string) => Promise<void>) {
+async function fixture(run: (base: string, albumsFile: string) => Promise<void>) {
   const dir = mkdtempSync(join(tmpdir(), "smartalbum-auth-"))
   mkdirSync(join(dir, "uploads"))
   writeFileSync(join(dir, "uploads", "private.png"), "private bytes")
+  const albumsFile = join(dir, "albums.json")
   const server = createAlbumServer({
-    ownerId: "admin", users, albums: [{ id: "a", title: "Admin", ownerId: "admin" }, { id: "m", title: "Member", ownerId: "member" }], saveAlbums: () => {},
+    ownerId: "admin", users, albums: [{ id: "a", title: "Admin", ownerId: "admin" }, { id: "m", title: "Member", ownerId: "member" }],
+    saveAlbums: (all) => saveAlbums(albumsFile, all),
     photoStorage: { uploadsDir: join(dir, "uploads"), save: () => {}, photos: [{ id: "p", src: "/api/uploads/private.png", thumbnail: "/api/uploads/private.png", file: "private.png", title: "Private", date: "", description: "", tags: [], ownerId: "admin", albumId: "a" }] },
     collageStorage: { collages: [{ id: "c", albumId: "a", ownerId: "admin", name: "Private", templateId: "grid", photoIds: ["p"], createdAt: "", updatedAt: "" }], save: () => {} },
   })
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
   assert.ok(address && typeof address !== "string")
-  try { await run(`http://127.0.0.1:${address.port}`) } finally {
+  try { await run(`http://127.0.0.1:${address.port}`, albumsFile) } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()))
     rmSync(dir, { recursive: true, force: true })
   }
@@ -133,6 +136,50 @@ test("origin checks protect mutations and credentialed preflights remain usable"
     const unrelated = await fetch(base + "/api/albums", { method: "OPTIONS", headers: { origin: "https://evil.example" } })
     assert.equal(unrelated.status, 403)
     assert.equal(unrelated.headers.get("access-control-allow-origin"), null)
+  })
+})
+
+test("only the album admin can grant access and contributions stay owned by their uploader", async () => {
+  await fixture(async (base, albumsFile) => {
+    const admin = (await signIn(base)).cookie
+    const member = (await signIn(base, "member")).cookie
+    const outsider = (await signIn(base, "outsider")).cookie
+    const req = (cookie: string, path: string, init: RequestInit = {}) => fetch(base + path, {
+      ...init, headers: { ...init.headers, cookie },
+    })
+    const members = "/api/albums/a/members"
+    const gallery = "/api/photos?albumId=a"
+    const image = "/api/uploads/private.png"
+    const upload = { method: "POST", headers: { "content-type": "image/png" }, body: new Uint8Array([1, 2, 3]) }
+    assert.equal((await req(member, members, json({ username: "member" }))).status, 404)
+    assert.equal((await req(member, "/api/albums/a/photos", upload)).status, 404)
+    assert.equal((await req(admin, members, json({ username: "member" }))).status, 200)
+    assert.deepEqual(loadAlbums(albumsFile)[0].memberIds, ["member"])
+    assert.deepEqual(await (await req(admin, members)).json(), ["member"])
+    const album = await (await req(member, "/api/albums/a")).json()
+    assert.equal(album.id, "a")
+    assert.equal("memberIds" in album, false)
+    assert.equal((await (await req(member, gallery)).json())[0].editable, false)
+    assert.equal(await (await req(member, image)).text(), "private bytes")
+    assert.equal((await req(outsider, image)).status, 404)
+    assert.deepEqual(await (await req(outsider, gallery)).json(), [])
+    assert.equal((await req(member, "/api/albums/a/photos/p", { method: "DELETE" })).status, 404)
+    assert.equal((await req(member, "/api/photos/p", { ...json({ title: "Not mine" }), method: "PATCH" })).status, 404)
+    const contributed = await req(member, "/api/albums/a/photos", upload)
+    assert.equal(contributed.status, 201)
+    const photo = await contributed.json()
+    assert.equal((await req(admin, photo.src)).status, 200)
+    assert.equal((await req(outsider, photo.src)).status, 404)
+    assert.equal((await req(admin, `/api/photos/${photo.id}`, { method: "DELETE" })).status, 404)
+    assert.equal((await req(admin, members, { ...json({ username: "member" }), method: "DELETE" })).status, 200)
+    assert.deepEqual(loadAlbums(albumsFile)[0].memberIds, [])
+    assert.equal((await req(member, image)).status, 404)
+    assert.deepEqual(await (await req(member, gallery)).json(), [])
+    assert.deepEqual(await (await req(member, "/api/collages")).json(), [])
+    assert.equal((await req(admin, `/api/albums/a/photos/${photo.id}`, { method: "DELETE" })).status, 204)
+    assert.equal((await req(admin, photo.src)).status, 404)
+    assert.equal((await req(member, photo.src)).status, 200)
+    assert.equal((await (await req(member, "/api/photos")).json())[0].albumId, "")
   })
 })
 

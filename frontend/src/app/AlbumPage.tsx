@@ -8,8 +8,9 @@ import { DuplicatePhotos } from "./DuplicatePhotos.tsx"
 import { LowQualityPhotos } from "./LowQualityPhotos.tsx"
 import { PhotoGallery } from "./PhotoGallery.tsx"
 import { SimilarPhotos } from "./SimilarPhotos.tsx"
+import { AlbumSharing } from "./AlbumSharing.tsx"
 
-export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onReorder, onAdd, onPhotosChanged, onRotate, onGrade, onSaveDetails, onSaveAlbumGrade, onCrop }: {
+export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onReorder, onAdd, onPhotosChanged, onRotate, onGrade, onSaveDetails, onSaveAlbumGrade, onCrop, owner = true }: {
   album: Album
   photos?: Photo[]
   library?: Photo[] | null
@@ -23,6 +24,7 @@ export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onR
   onSaveDetails?: (photo: Photo, title: string, description: string) => Promise<void>
   onSaveAlbumGrade?: (grading: ColorGrading) => Promise<void>
   onCrop?: (photo: Photo, crop: Crop) => Promise<void>
+  owner?: boolean
 }) {
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState(album.title)
@@ -67,11 +69,13 @@ export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onR
       </div>
       <h2>{album.title}</h2>
       {album.description && <p>{album.description}</p>}
-      <div className="photo-tools">
+      {!owner && <p>Shared album. You can add photos and edit your own uploads.</p>}
+      {onUpdate && <AlbumSharing albumId={album.id} />}
+      {owner && <div className="photo-tools">
         <DuplicatePhotos albumId={album.id} onPhotosChanged={onPhotosChanged} />
         <SimilarPhotos albumId={album.id} photos={photos} onPhotosChanged={onPhotosChanged} />
         <LowQualityPhotos albumId={album.id} photos={photos} onPhotosChanged={onPhotosChanged} />
-      </div>
+      </div>}
       {error && <p role="alert">{error}</p>}
       {hasTools && <div className="album-toolbar" role="group" aria-label="Album options">
         {onUpdate && !editing && <button type="button" onClick={() => {
@@ -115,6 +119,7 @@ export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onR
       </fieldset>}
       {order && onReorder && <p>Drag photos, or use Move earlier / Move later, then save.</p>}
       {!order ? <PhotoGallery photos={photos} title="Album photos" subtitle={`${photos.length} photos in this album`}
+        canModerate={owner}
         albumFilter={filter}
         emptyTitle="No photos in this album" emptyDescription="Upload photos to this album and they will appear here."
         busy={busy} onSaveRotation={onRotate} onSaveGrading={onGrade} onSaveDetails={onSaveDetails} onCrop={onCrop}

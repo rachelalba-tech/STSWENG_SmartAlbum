@@ -506,7 +506,7 @@ AC3: The photo collage is looks clear and neat even after exporting
 As an admin I want to be able to upload pictures, delete pictures, edit pictures, and create albums so that other people can add pictures into it and see what pictures have been added
 
 
-- **Status:** Partial — admin login, uploads, album creation, photo editing, and library deletion are implemented; shared multi-user albums are not.
+- **Status:** Done — administrators manage their own photos and albums, grant/revoke named contributor access, and detach contributions without deleting the uploader's originals.
 - **Estimate or Story Points:** 4
 - **Priority:** Middle
 - **Taken by:** Joed
@@ -523,7 +523,7 @@ As an admin I want to be able to upload pictures, delete pictures, edit pictures
 
 As a user I want to be able to add pictures to albums, share albums, upload pictures, delete pictures, and edit pictures so that I can also decide on which photos to keep.
 
-- **Status:** Partial — regular accounts can upload, add and detach photos, edit details, and delete photos from their own library. User-to-user album sharing is not implemented.
+- **Status:** Partial — regular accounts can manage their own photos and contribute to albums shared by an admin. Regular accounts cannot grant album access to others.
 - **Estimate or Story Points:** 3
 - **Priority:** Middle
 - **Taken by:** John

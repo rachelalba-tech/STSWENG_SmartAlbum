@@ -16,6 +16,7 @@ function isStoredPhoto(value: unknown): value is StoredPhoto {
     (p.position === undefined || (Number.isSafeInteger(p.position) && (p.position as number) >= 0)) &&
     Array.isArray(p.tags) &&
     typeof p.ownerId === "string" &&
+    (p.contribution === undefined || p.contribution === true) &&
     typeof p.file === "string"
   )
 }

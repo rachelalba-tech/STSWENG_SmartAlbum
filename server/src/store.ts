@@ -10,6 +10,9 @@ function isAlbum(value: unknown): value is Album {
     typeof album.title === "string" &&
     typeof album.ownerId === "string" &&
     (album.description === undefined || typeof album.description === "string") &&
+    (album.memberIds === undefined || (Array.isArray(album.memberIds) &&
+      album.memberIds.every((id) => typeof id === "string" && id !== "" && id !== album.ownerId) &&
+      new Set(album.memberIds).size === album.memberIds.length)) &&
     (album.grading === undefined || isAlbumGrading(album.grading))
   )
 }

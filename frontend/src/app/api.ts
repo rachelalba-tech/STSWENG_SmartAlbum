@@ -87,6 +87,7 @@ export type Photo = {
   albumId: string
   albumIds?: string[]
   tags: string[]
+  editable?: false
 }
 
 export type DuplicateGroup = { keeper: Photo; duplicates: Photo[] }
@@ -122,6 +123,7 @@ function parsePhoto(value: unknown): Photo | null {
     albumId: p.albumId,
     ...(Array.isArray(p.albumIds) ? { albumIds: p.albumIds.filter((id): id is string => typeof id === "string" && id !== "") } : {}),
     tags: Array.isArray(p.tags) ? p.tags.filter((t): t is string => typeof t === "string") : [],
+    ...(p.editable === false ? { editable: false } : {}),
   }
 }
 
@@ -140,6 +142,18 @@ export async function fetchAlbum(id: string): Promise<Album> {
   const body: unknown = await res.json()
   if (!isAlbum(body)) throw new Error("Could not open album")
   return body
+}
+
+export async function albumMembers(albumId: string, method: "GET" | "POST" | "DELETE", username?: string): Promise<string[]> {
+  const res = await apiFetch(`${API_URL}/api/albums/${encodeURIComponent(albumId)}/members`, {
+    method, ...(username ? { headers: { "content-type": "application/json" }, body: JSON.stringify({ username }) } : {}),
+  })
+  if (res.status === 404 && method === "POST") throw new Error("Album or account not found")
+  if (res.status === 409) throw new Error("This album already has 100 contributors")
+  if (!res.ok) throw new Error("Could not update album access")
+  const members: unknown = await res.json()
+  if (!Array.isArray(members) || !members.every((item) => typeof item === "string")) throw new Error("Could not read album access")
+  return members
 }
 
 // GET /api/photos            -> every photo of the user

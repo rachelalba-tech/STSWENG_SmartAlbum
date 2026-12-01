@@ -47,24 +47,6 @@ export function parseCollageInput(value: unknown): { input: CollageInput } | { e
   return { input: { albumId: body.albumId, name, templateId: body.templateId, photoIds: [...ids] as string[] } }
 }
 
-export function photosBelongToAlbum(
-  photos: { id: string; ownerId: string; albumId: string }[],
-  ownerId: string,
-  albumId: string,
-  photoIds: string[],
-): boolean {
-  const allowed = new Set(
-    photos.filter((p) => p.ownerId === ownerId && p.albumId === albumId).map((p) => p.id),
-  )
-  return photoIds.every((id) => allowed.has(id))
-}
-
-export function listCollagesForUser(collages: StoredCollage[], ownerId: string, albumId?: string): Collage[] {
-  return collages
-    .filter((c) => c.ownerId === ownerId && (albumId === undefined || c.albumId === albumId))
-    .map(toPublicCollage)
-}
-
 export function toPublicCollage({ ownerId: _ownerId, ...collage }: StoredCollage): Collage {
   return { ...collage, photoIds: [...collage.photoIds] }
 }

@@ -24,7 +24,10 @@ savePhotos(photosFile, [])
 const salt = randomBytes(16).toString("hex")
 const server = createAlbumServer({
   albums: [], ownerId: "qa-admin", saveAlbums: (all) => saveAlbums(albumsFile, all),
-  users: [{ id: "qa-admin", username: "test", role: "admin", salt, passwordHash: scryptSync("tester123", salt, 64).toString("hex") }],
+  users: [
+    { id: "qa-admin", username: "test", role: "admin", salt, passwordHash: scryptSync("tester123", salt, 64).toString("hex") },
+    { id: "qa-member", username: "contributor", role: "user", salt, passwordHash: scryptSync("tester123", salt, 64).toString("hex") },
+  ],
   photoStorage: { photos: [], uploadsDir: uploads, save: (all) => savePhotos(photosFile, all) },
   collageStorage: { collages: [], save: (all) => saveCollages(join(data, "collages.json"), all) },
 })

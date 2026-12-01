@@ -37,6 +37,7 @@ export interface ManagedAlbum {
   coverPhoto?: Photo
   collaborationEnabled: boolean
   collaborators: Collaborator[]
+  sharedWithMe?: boolean
 }
 
 interface AlbumManagerProps {
@@ -748,7 +749,7 @@ export function AlbumManager({
                 <div className="am-card-body">
                   <div className="am-card-title">
                     <span>{album.name}</span>
-                    <div className="am-actions">
+                    {!album.sharedWithMe && <div className="am-actions">
                       <ActionsMenu>
                         <CollageDialog album={album} photos={photos} onSave={onCollageSave} />
                         {collages && (
@@ -760,17 +761,18 @@ export function AlbumManager({
                             onDelete={onCollageDelete}
                           />
                         )}
-                        <CollaboratorsDialog album={album} onUpdate={onAlbumUpdate} />
+                         {album.sharedWithMe === undefined && <CollaboratorsDialog album={album} onUpdate={onAlbumUpdate} />}
                         <AlbumCoverDialog album={album} photos={photos} onUpdate={onAlbumUpdate} />
                         {canLabel && <RenameAlbumDialog album={album} onUpdate={onAlbumUpdate} />}
                         <IconButton label="Delete album" danger onClick={() => void handleDelete(album)}>
                           <Trash2 size={14} />
                         </IconButton>
                       </ActionsMenu>
-                    </div>
+                    </div>}
                   </div>
 
                   {album.description && <p className="am-card-desc am-muted">{album.description}</p>}
+                  {album.sharedWithMe && <p className="am-muted">Shared with you</p>}
 
                   {album.collaborationEnabled && (
                     <div className="am-card-meta am-muted">
