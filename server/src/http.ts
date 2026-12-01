@@ -3,7 +3,7 @@ import { unlinkSync } from "node:fs"
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
 import { readFile, unlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { canAccessAlbum, openAlbum, openSharedAlbum, parseAlbumInput, toPublicAlbum, type Album } from "./albums.ts"
+import { canAccessAlbum, isAlbumGrading, openAlbum, openSharedAlbum, parseAlbumInput, toPublicAlbum, type Album } from "./albums.ts"
 import { findDuplicatePhotos, resolveUploadFile } from "./duplicates.ts"
 import { parsePhotoDetailsPatch } from "./photo-details.ts"
 import {
@@ -703,6 +703,27 @@ export function createAlbumServer({ albums, ownerId: demoOwnerId, saveAlbums, us
         send(res, 200, members(updated))
       }
       changeMembers().catch(fail)
+      return
+    }
+
+    const albumGrade = url.pathname.match(/^\/api\/albums\/([^/]+)\/grade$/)
+    if (albumGrade && req.method === "PATCH") {
+      const saveGrade = async () => {
+        const id = safeDecode(albumGrade[1])
+        if (id === null) { req.resume(); send(res, 400, { error: "bad album id" }); return }
+        if (!saveAlbums) { req.resume(); send(res, 501, { error: "album writes are not configured" }); return }
+        const grading = await readJson(req, res)
+        if (grading === undefined) return
+        if (grading !== null && !isAlbumGrading(grading)) { send(res, 400, { error: "invalid color grading" }); return }
+        const index = albums.findIndex((a) => a.id === id && a.ownerId === ownerId)
+        if (index < 0) { send(res, 404, { error: "album not found" }); return }
+        const previous = albums[index]
+        const updated = { ...previous, grading: grading ?? undefined }
+        albums[index] = updated
+        try { saveAlbums(albums) } catch (err) { albums[index] = previous; throw err }
+        send(res, 200, toPublicAlbum(updated))
+      }
+      saveGrade().catch(fail)
       return
     }
 

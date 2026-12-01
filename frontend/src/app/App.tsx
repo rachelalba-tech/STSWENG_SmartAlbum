@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { addPhotosToAlbum, createAlbum, deleteAlbum, fetchAlbum, fetchAlbums, fetchPhotos, fetchSession, logout, removePhotoFromAlbum, reorderAlbumPhotos, saveGradedPhoto, savePhotoDetails, saveRotatedPhoto, updateAlbum } from "./api.ts"
+import { addPhotosToAlbum, createAlbum, deleteAlbum, fetchAlbum, fetchAlbums, fetchPhotos, fetchSession, logout, removePhotoFromAlbum, reorderAlbumPhotos, saveAlbumGrade, saveCroppedPhoto, saveGradedPhoto, savePhotoDetails, saveRotatedPhoto, updateAlbum } from "./api.ts"
 import type { Album, Photo, User } from "./api.ts"
 import { LoginPage } from "./LoginPage.tsx"
 import { SignUpPage } from "./SignUpPage.tsx"
@@ -217,6 +217,7 @@ function AlbumRoute({ id, preview = false, canLabel, viewerId }: { id: string; p
             album={album} photos={photos} library={library} onRemove={removePhoto} onPhotosChanged={reloadPhotos}
             owner={owner}
             onUpdate={canLabel && owner ? async (title, description) => setAlbum(await updateAlbum(id, title, description)) : undefined}
+            onSaveAlbumGrade={owner ? async (grading) => setAlbum(await saveAlbumGrade(id, grading)) : undefined}
             onReorder={owner ? async (ids) => setPhotos(await reorderAlbumPhotos(id, ids)) : undefined}
             onAdd={async (ids) => setPhotos(await addPhotosToAlbum(id, ids))}
             onRotate={async (photo, degrees) => {
@@ -228,6 +229,11 @@ function AlbumRoute({ id, preview = false, canLabel, viewerId }: { id: string; p
               const saved = await saveGradedPhoto(photo, grading)
               setPhotos((prev) => replaceRotatedPhoto(prev, photo.src, saved))
               setLibrary((prev) => (prev ? replaceRotatedPhoto(prev, photo.src, saved) : prev))
+            }}
+            onCrop={async (photo, crop) => {
+              const saved = await saveCroppedPhoto(photo, crop)
+              setPhotos((prev) => replaceRotatedPhoto(prev, photo.src, saved))
+              setLibrary((prev) => prev ? replaceRotatedPhoto(prev, photo.src, saved) : prev)
             }}
             onSaveDetails={async (photo, title, description) => {
               const saved = await savePhotoDetails(photo.id, title, description)

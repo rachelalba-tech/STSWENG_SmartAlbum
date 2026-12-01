@@ -4,6 +4,17 @@ export type Album = {
   ownerId: string
   description?: string
   memberIds?: string[]
+  grading?: AlbumGrading
+}
+
+export type AlbumGrading = Record<"brightness" | "contrast" | "saturation" | "temperature" | "tint", number>
+export function isAlbumGrading(value: unknown): value is AlbumGrading {
+  if (typeof value !== "object" || value === null || Array.isArray(value) || Object.keys(value).length !== 5) return false
+  const input = value as Record<string, unknown>
+  return ["brightness", "contrast", "saturation", "temperature", "tint"].every((key) => {
+    const amount = input[key]
+    return typeof amount === "number" && Number.isInteger(amount) && Math.abs(amount) <= 100
+  })
 }
 
 export function parseAlbumInput(value: unknown): { title: string; description: string } | null {

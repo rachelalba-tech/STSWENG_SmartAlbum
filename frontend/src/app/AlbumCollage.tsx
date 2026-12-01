@@ -15,9 +15,10 @@ interface LayoutProps {
   onSlotClick?: (index: number) => void
   onSwap?: (from: number, to: number) => void
   onImageStatus?: (status: "loaded" | "error", src: string) => void
+  imageFilter?: string
 }
 
-export function CollageLayout({ template, photos, pickedIndex, onSlotClick, onSwap, onImageStatus }: LayoutProps) {
+export function CollageLayout({ template, photos, pickedIndex, onSlotClick, onSwap, onImageStatus, imageFilter }: LayoutProps) {
   const [dragFrom, setDragFrom] = useState<number | null>(null)
   const editable = Boolean(onSlotClick)
 
@@ -40,7 +41,7 @@ export function CollageLayout({ template, photos, pickedIndex, onSlotClick, onSw
         if (!editable) {
           return (
             <div key={i} className={cls} style={style}>
-              {photo && <CollageImage key={`${photo.id}:${photo.src}`} photo={photo} onImageStatus={onImageStatus} />}
+              {photo && <CollageImage key={`${photo.id}:${photo.src}`} photo={photo} onImageStatus={onImageStatus} filter={imageFilter} />}
             </div>
           )
         }
@@ -84,16 +85,18 @@ export function CollageLayout({ template, photos, pickedIndex, onSlotClick, onSw
 }
 
 function CollageImage({
-  photo, onImageStatus,
+  photo, onImageStatus, filter,
 }: {
   photo: Photo
   onImageStatus?: LayoutProps["onImageStatus"]
+  filter?: string
 }) {
   const [failed, setFailed] = useState(false)
   if (failed) return <span className="ac-image-fallback" role="img" aria-label={`${photo.title || "Photo"} unavailable`}>Image unavailable</span>
   return (
     <img
       src={photo.src}
+      style={{ filter }}
       alt={photo.title || "Photo"}
       draggable={false}
       onLoad={() => onImageStatus?.("loaded", photo.src)}

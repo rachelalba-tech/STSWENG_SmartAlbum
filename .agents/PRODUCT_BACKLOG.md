@@ -331,7 +331,7 @@ As a user, I want to drag and drop photos onto albums so that I can easily desig
 
 As a user, I want to crop photos within album pages so that I do not need to use a separate app to make edits
 
-- **Status:** Not implemented.
+- **Status:** Done — preview and save a crop for a static JPEG, PNG, or WebP from album single view.
 - **Estimate or Story Points:** —
 - **Priority:** Middle
 - **Taken by:** Joed
@@ -407,7 +407,7 @@ As a user, I want to adjust the color grading of individual photos using the sys
 
 As a user, I want to apply consistent color grading across my entire album so that all photos have a consistent look
 
-- **Status:** Not implemented.
+- **Status:** Done — preview, save, and reset an album-only color look shared by every album photo and saved-collage preview/export.
 - **Estimate or Story Points:** 5
 - **Priority:** Low
 - **Taken by:** Joed

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { AlbumManager } from "../src/app/AlbumManager.tsx"
 import { AlbumPage } from "../src/app/AlbumPage.tsx"
 import type { Photo } from "../src/app/api.ts"
+import { NEUTRAL_GRADING } from "../src/app/colorGrading.ts"
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function () { this.open = true }
@@ -61,4 +62,17 @@ test("album grid and single view keep removal controls and disable them during s
   fireEvent.click(screen.getByRole("button", { name: "Open two" }))
   fireEvent.click(screen.getByRole("button", { name: "Remove two from album" }))
   await waitFor(() => expect(remove).toHaveBeenCalledWith("two"))
+})
+
+test("previews one grade on all album photos and can save a reset to the original look", async () => {
+  const grading = { ...NEUTRAL_GRADING, brightness: 25 }
+  const save = vi.fn().mockResolvedValue(undefined)
+  render(<AlbumPage album={{ ...album, grading }} photos={photos} onSaveAlbumGrade={save} />)
+  fireEvent.click(screen.getByRole("button", { name: "Album color grading" }))
+  fireEvent.change(screen.getByRole("slider", { name: "Brightness" }), { target: { value: "40" } })
+  expect(screen.getAllByRole("img").every((img) => (img as HTMLImageElement).style.filter.startsWith("url("))).toBe(true)
+  fireEvent.click(screen.getByRole("button", { name: "Reset album look" }))
+  expect(screen.getAllByRole("img").every((img) => !(img as HTMLImageElement).style.filter)).toBe(true)
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
+  await waitFor(() => expect(save).toHaveBeenCalledWith(NEUTRAL_GRADING))
 })

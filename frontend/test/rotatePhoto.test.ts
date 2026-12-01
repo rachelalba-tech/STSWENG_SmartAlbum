@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest"
-import { rotateImageBlob, saveRotatedPhoto } from "../src/app/api.ts"
+import { cropImageBlob, rotateImageBlob, saveRotatedPhoto } from "../src/app/api.ts"
 import type { Photo } from "../src/app/api.ts"
 
 const samplePhoto: Photo = {
@@ -58,6 +58,18 @@ test("rotateImageBlob swaps dimensions for a quarter turn", async () => {
   expect(close).toHaveBeenCalledOnce()
   expect(getEncodedMime()).toBe("image/jpeg")
   expect(rotated.type).toBe("image/jpeg")
+})
+
+test("crop trims the selected edges and refuses an empty result", async () => {
+  const source = new Blob([jpeg], { type: "image/jpeg" })
+  const { ctx, close, getCanvas } = mockCanvas(400, 200)
+  await cropImageBlob(source, { left: 25, top: 10, right: 10, bottom: 25 })
+  expect([getCanvas().width, getCanvas().height]).toEqual([260, 130])
+  expect(ctx.drawImage).toHaveBeenCalledWith(expect.anything(), 100, 20, 260, 130, 0, 0, 260, 130)
+  expect(close).toHaveBeenCalledOnce()
+  await expect(cropImageBlob(source, { left: 50, right: 50, top: 0, bottom: 0 })).rejects.toThrow("non-empty")
+  await expect(cropImageBlob(new Blob(["GIF89a"], { type: "image/gif" }),
+    { left: 10, right: 0, top: 0, bottom: 0 })).rejects.toThrow("Only static")
 })
 
 test("rotation refuses GIF, animated WebP and animated PNG instead of flattening them", async () => {

@@ -11,6 +11,26 @@ import type { StoredCollage } from "../src/collages.ts"
 import type { Album } from "../src/albums.ts"
 import type { StoredPhoto } from "../src/photos.ts"
 
+test("album grade is persisted, resettable, and never writes photo bytes", async () => {
+  await fixture(async ({ base, file, uploads, fail }) => {
+    const grade = { brightness: 50, contrast: -20, saturation: 0, temperature: 0, tint: 0 }
+    const patch = (id: string, data: unknown) => fetch(`${base}/api/albums/${id}/grade`, {
+      method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(data),
+    })
+    assert.equal((await patch("foreign", grade)).status, 404)
+    assert.equal((await patch("a", { ...grade, contrast: -101 })).status, 400)
+    assert.equal((await patch("a", grade)).status, 200)
+    assert.deepEqual(loadAlbums(file)[0].grading, grade)
+    fail(true)
+    assert.equal((await patch("a", null)).status, 500)
+    assert.deepEqual((await (await fetch(`${base}/api/albums/a`)).json()).grading, grade)
+    fail(false)
+    assert.equal((await patch("a", null)).status, 200)
+    assert.equal(loadAlbums(file)[0].grading, undefined)
+    assert.equal(readFileSync(join(uploads, "one.png"), "utf8"), "image bytes")
+  })
+})
+
 async function fixture(run: (f: {
   base: string; albums: Album[]; photos: StoredPhoto[]; file: string; photosFile: string; uploads: string
   collages: StoredCollage[]; collagesFile: string; fail: (value: boolean) => void; failPhotos: (value: boolean) => void

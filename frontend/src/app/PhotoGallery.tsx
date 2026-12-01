@@ -5,6 +5,7 @@ import { addPhotosToAlbum, type Album, type Photo } from "./api.ts"
 import { analyzePhoto, type PhotoQuality } from "./photoQuality.ts"
 import { ColorGradingPanel } from "./ColorGradingPanel.tsx"
 import { PhotoDetailsEditor } from "./PhotoDetailsEditor.tsx"
+import { CropEditor, type Crop } from "./CropEditor.tsx"
 import { NEUTRAL_GRADING, gradingMatrixValues, isNeutral } from "./colorGrading.ts"
 import type { ColorGrading, GradingKey } from "./colorGrading.ts"
 
@@ -18,11 +19,13 @@ type PhotoGalleryProps = {
   subtitle?: string
   emptyTitle?: string
   emptyDescription?: string
+  albumFilter?: string
   onRemove?: (photoId: string) => void
   onDelete?: (photoId: string) => Promise<void>
   onSaveRotation?: (photo: Photo, degrees: number) => Promise<void>
   onSaveGrading?: (photo: Photo, grading: ColorGrading) => Promise<void>
   onSaveDetails?: (photo: Photo, title: string, description: string) => Promise<void>
+  onCrop?: (photo: Photo, crop: Crop) => Promise<void>
   busy?: boolean
   canModerate?: boolean
 }
@@ -41,17 +44,20 @@ export function PhotoGallery({
   subtitle = `${photos.length} uploaded photo${photos.length === 1 ? "" : "s"}`,
   emptyTitle = "No photos yet",
   emptyDescription = "Upload photos and they will appear here.",
+  albumFilter,
   onRemove,
   onDelete,
   onSaveRotation,
   onSaveGrading,
   onSaveDetails,
+  onCrop,
   busy = false,
   canModerate = false,
 }: PhotoGalleryProps) {
   const [view, setView] = useState<GalleryView>("grid")
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [editingDetailsId, setEditingDetailsId] = useState<string | null>(null)
+  const [cropPhotoId, setCropPhotoId] = useState<string | null>(null)
   const [rotations, setRotations] = useState<Record<string, number>>({})
   const [savingRotation, setSavingRotation] = useState(false)
   const [rotationError, setRotationError] = useState<string | null>(null)
@@ -77,9 +83,11 @@ export function PhotoGallery({
   const selectedSet = new Set(selectedIds)
   const toDelete = photos.filter((photo) => selectedSet.has(photo.id)).map((photo) => photo.id)
   const safeIndex = Math.min(selectedIndex, Math.max(photos.length - 1, 0))
+  const cropping = cropPhotoId !== null && cropPhotoId === photos[safeIndex]?.id
 
   const goToIndex = (index: number) => {
     setEditingDetailsId(null)
+    setCropPhotoId(null)
     setRotationError(null)
     setRotationSavedId(null)
     setGradingError(null)
@@ -88,7 +96,7 @@ export function PhotoGallery({
   }
 
   useEffect(() => {
-    if (view !== "single" || savingRotation || savingGrading || editingDetailsId) return
+    if (view !== "single" || savingRotation || savingGrading || editingDetailsId || cropping) return
 
     const moveWithKeyboard = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName))) return
@@ -110,7 +118,7 @@ export function PhotoGallery({
 
     window.addEventListener("keydown", moveWithKeyboard)
     return () => window.removeEventListener("keydown", moveWithKeyboard)
-  }, [photos.length, savingRotation, savingGrading, editingDetailsId, view])
+  }, [photos.length, savingRotation, savingGrading, editingDetailsId, cropping, view])
 
   const openPhoto = (index: number) => {
     goToIndex(index)
@@ -319,7 +327,7 @@ export function PhotoGallery({
               type="button"
               className={`pg-view-button${view === "grid" ? " is-active" : ""}`}
               aria-pressed={view === "grid"}
-              disabled={savingRotation || savingGrading}
+              disabled={savingRotation || savingGrading || cropping}
               onClick={() => setView("grid")}
             >
               <Grid3X3 size={17} aria-hidden="true" />
@@ -490,6 +498,7 @@ export function PhotoGallery({
               >
                 <img
                   src={photo.thumbnail}
+                  style={{ filter: albumFilter }}
                   alt={photo.title || `Photo ${index + 1}`}
                   loading="lazy"
                 />
@@ -523,6 +532,11 @@ export function PhotoGallery({
             )}
           </div>
           {selected.description && <p className="pg-caption">{selected.description}</p>}
+          {onCrop && selected.editable !== false && cropping ? (
+            <CropEditor key={selected.src} photo={selected} onSave={onCrop} onClose={() => setCropPhotoId(null)} />
+          ) : <>
+          {onCrop && selected.editable !== false && <button type="button" disabled={busy || savingRotation || savingGrading || hasPendingRotation || hasPendingGrading}
+            onClick={() => { setEditingDetailsId(null); setCropPhotoId(selected.id) }}>Crop photo</button>}
           {onSaveDetails && selected.editable !== false && (editingDetailsId === selected.id ? (
             <PhotoDetailsEditor
               key={selected.id} photo={selected} onSave={onSaveDetails}
@@ -572,7 +586,10 @@ export function PhotoGallery({
                   className={`pg-photo${sideways ? " is-sideways" : ""}`}
                   src={selected.src}
                   alt={selected.title || `Photo ${safeIndex + 1}`}
-                  style={{ transform: `translate(-50%, -50%) rotate(${angle}deg)`, filter: hasPendingGrading ? "url(#pg-grade-filter)" : undefined }}
+                  style={{
+                    transform: `translate(-50%, -50%) rotate(${angle}deg)`,
+                    filter: [hasPendingGrading ? "url(#pg-grade-filter)" : "", albumFilter].filter(Boolean).join(" ") || undefined,
+                  }}
                 />
               </div>
 
@@ -662,6 +679,7 @@ export function PhotoGallery({
             </>
           )}
           {onRemove && (canModerate || selected.editable !== false) && <button disabled={busy || savingRotation || savingGrading} onClick={() => onRemove(selected.id)}>Remove {selected.title || "photo"} from album</button>}
+          </>}
         </div>
       )}
     </section>
