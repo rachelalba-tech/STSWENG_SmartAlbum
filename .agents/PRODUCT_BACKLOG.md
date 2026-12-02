@@ -204,7 +204,7 @@ As a user, I want to view the uploaded photos both in a birds eye view and indiv
 
 As a user, I want the system to automatically identify duplicate photos so that I can remove these unnecessary copies
 
-- **Status:** Implemented (Joed; this branch, awaiting browser QA/merge) — owner/album-scoped SHA-256 scans, full-size review, keep choices, individual removal and confirmed explicit-ID bulk removal. Album actions preserve the library; library actions remove every owned membership of the selected physical upload. Shared memberships are not false duplicates; save failures and unreviewed new uploads are protected by tests.
+- **Status:** Done (PR #31) — owner/album-scoped SHA-256 scans, full-size review, keep choices, and individual or confirmed bulk removal. Album actions preserve the library; shared memberships are not false duplicates.
 - **Estimate or Story Points:** 5
 - **Priority:** Middle
 - **Taken by:** Joed and John
@@ -289,7 +289,7 @@ AC3: If a photo was deleted in the gallery it can no longer be found anywhere
 
 As a user, I want the system to recommend the best photos from the event so that I can create a well curated album without having to manually check every image
 
-- **Status:** Implemented (Joed; this branch, awaiting browser QA/merge) — pixel-based quality heuristics recommend clear photos; selections can be added to any existing owned album without moving them out of the source album. Scans, retries, ownership, idempotent membership persistence and bounded decoding are tested; semantic event ranking is not claimed.
+- **Status:** Done (PR #31) — pixel-based quality heuristics recommend clear photos; users can add selected photos to an album without moving them out of the source album. No semantic event ranking.
 - **Estimate or Story Points:** —
 - **Priority:** Middle
 - **Taken by:** Natt and Joed
@@ -462,7 +462,7 @@ AC4: It is easy to understand where to trigger this function and the process to 
 
 As a user, I want to preview my complete album collage before exporting it so that I can verify its pictures and layout
 
-- **Status:** Implemented (Joed; this branch, awaiting browser QA/merge) — preview renders saved templates and photo order without editing controls in the collage stage. Loading, missing/failed photos and unavailable layouts cannot be exported; the photo-list fallback is explicitly not an exportable collage.
+- **Status:** Done (PR #31) — read-only preview preserves the saved template and photo order. Missing images or layouts block export.
 - **Estimate or Story Points:** 3
 - **Priority:** High
 - **Taken by:** Joed
@@ -482,7 +482,7 @@ AC2: The preview stage will show an accurate view of what the final product will
 
 As a user, I want to export my completed photo album as a PDF, webpage, or image so that I can save it on my device
 
-- **Status:** Implemented (Joed; this branch, awaiting browser QA/merge) — each saved collage can download as a 2400×2400 PNG or JPEG. Canvas rendering follows a consistent preview geometry snapshot, crop and transparent-photo background; MIME, CORS, timeout and download failures are handled and unit-tested.
+- **Status:** Done — export a saved collage as a 2400×2400 PNG/JPEG, a square PDF page, or a self-contained HTML file. All formats use the same rendered preview layout.
 - **Estimate or Story Points:** 4
 - **Priority:** High
 - **Taken by:** Joed

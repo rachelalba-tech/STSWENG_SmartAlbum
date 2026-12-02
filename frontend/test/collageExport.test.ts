@@ -161,6 +161,26 @@ test("uses PNG MIME for PNG exports", async () => {
   expect(blob.type).toBe("image/png")
 })
 
+test("exports an offline webpage that embeds the rendered collage without a remote URL", async () => {
+  setupCanvas()
+  const blob = await renderCollageBlob(template, photos, setupStage(), "html")
+  const html = await blob.text()
+  expect(blob.type).toBe("text/html")
+  expect(html).toMatch(/<img src="data:image\/png;base64,[^"]+"/)
+  expect(html).not.toContain("example.test")
+})
+
+test("exports a real square PDF page from the same rendered collage", async () => {
+  const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6/qEAAAAASUVORK5CYII="), (char) => char.charCodeAt(0))
+  setupCanvas((callback) => callback(new Blob([png], { type: "image/png" })))
+  const blob = await renderCollageBlob(template, photos, setupStage(), "pdf")
+  const { PDFDocument } = await import("pdf-lib")
+  const doc = await PDFDocument.load(await blob.arrayBuffer())
+  expect(blob.type).toBe("application/pdf")
+  expect(doc.getPageCount()).toBe(1)
+  expect(doc.getPage(0).getSize()).toEqual({ width: 576, height: 576 })
+})
+
 test("grades each image layer without grading its alpha or the collage background", async () => {
   const layer = document.createElement("canvas")
   const putImageData = vi.fn()

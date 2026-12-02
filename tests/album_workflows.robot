@@ -67,6 +67,18 @@ Library Copies Preserve Source Order And Work In Collages
     Capture Page Screenshot    shared-file-collage.png
     Go To Albums Page
     Open Album    ${target}
+    Click Link    Preview and export album
+    Wait Until Element Is Visible    css:.album-export-controls select
+    Select From List By Value    css:.album-export-controls select    pdf
+    Wait Until Element Is Enabled    xpath://button[normalize-space()='Download PDF']
+    Click Button    xpath://button[normalize-space()='Download PDF']
+    Wait Until Page Contains    Downloaded Copied-photo-collage.pdf
+    Select From List By Value    css:.album-export-controls select    html
+    Click Button    xpath://button[normalize-space()='Download HTML']
+    Wait Until Page Contains    Downloaded Copied-photo-collage.html
+    Execute Javascript    window.scrollTo(0, 0);
+    Click Link    Back to album
+    Wait Until Element Is Visible    css:.pg-tile
     Click Button    xpath:(//button[normalize-space()='Remove sample from album'])[1]
     Wait Until Keyword Succeeds    10s    200ms    Count Equals    css:.pg-tile    3
     Click Button    xpath://button[normalize-space()='Single']

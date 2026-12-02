@@ -1,7 +1,7 @@
 import type { CollageTemplate } from "./collageTemplates"
 import { applyGrading, isNeutral, type ColorGrading } from "./colorGrading.ts"
 
-export type ExportFormat = "png" | "jpeg"
+export type ExportFormat = "png" | "jpeg" | "pdf" | "html"
 
 const EXPORT_SIZE = 2400
 const IMAGE_LOAD_TIMEOUT_MS = 15_000
@@ -39,7 +39,7 @@ export async function renderCollageBlob(
 
   const scaleX = EXPORT_SIZE / stageRect.width
   const scaleY = EXPORT_SIZE / stageRect.height
-  const mime = format === "png" ? "image/png" : "image/jpeg"
+  const mime = format === "jpeg" ? "image/jpeg" : "image/png"
   // Grade transparent image pixels before compositing them onto the unchanged slot background.
   const scratch = grading && !isNeutral(grading) ? document.createElement("canvas") : undefined
   try {
@@ -67,13 +67,34 @@ export async function renderCollageBlob(
       }
     })
 
-    return await new Promise<Blob>((resolve, reject) => {
+    const raster = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((blob) => {
         if (!blob) reject(new Error("Your browser couldn't create the export image."))
         else if (blob.type !== mime) reject(new Error(`Your browser couldn't export this collage as ${format.toUpperCase()}.`))
         else resolve(blob)
       }, mime, format === "jpeg" ? 0.92 : undefined)
     })
+    if (format === "pdf") {
+      const { PDFDocument } = await import("pdf-lib")
+      const pdf = await PDFDocument.create()
+      const image = await pdf.embedPng(await raster.arrayBuffer())
+      const size = EXPORT_SIZE / 300 * 72
+      pdf.addPage([size, size]).drawImage(image, { x: 0, y: 0, width: size, height: size })
+      return new Blob([Uint8Array.from(await pdf.save())], { type: "application/pdf" })
+    }
+    if (format === "html") {
+      const src = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result))
+        reader.onerror = () => reject(new Error("Your browser couldn't embed the collage image."))
+        reader.readAsDataURL(raster)
+      })
+      return new Blob([`<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Album collage</title><style>body{margin:0;text-align:center}img{max-width:100%;height:auto}</style>
+<img src="${src}" width="${EXPORT_SIZE}" height="${EXPORT_SIZE}" alt="Album collage"></html>`], { type: "text/html" })
+    }
+    return raster
   } catch (error) {
     if (error instanceof DOMException && error.name === "SecurityError") {
       throw new Error("The image server blocked canvas export. Check its cross-origin image permissions and try again.", { cause: error })
@@ -152,7 +173,7 @@ export function downloadCollage(blob: Blob, name: string, format: ExportFormat):
     const code = char.codePointAt(0) ?? 0
     return /[<>:"/\\|?*]/.test(char) || code < 32 ? "-" : char
   }).join("").replace(/\s+/g, "-") || "collage"
-  const filename = `${base}.${format === "png" ? "png" : "jpg"}`
+  const filename = `${base}.${format === "jpeg" ? "jpg" : format}`
   const url = URL.createObjectURL(blob)
   try {
     const link = document.createElement("a")
