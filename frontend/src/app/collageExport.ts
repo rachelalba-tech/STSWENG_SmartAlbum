@@ -1,4 +1,5 @@
 import type { CollageTemplate } from "./collageTemplates"
+import { applyGrading, isNeutral, type ColorGrading } from "./colorGrading.ts"
 
 export type ExportFormat = "png" | "jpeg" | "pdf" | "html"
 
@@ -10,6 +11,7 @@ export async function renderCollageBlob(
   photos: readonly { src: string; title?: string }[],
   stage: HTMLElement,
   format: ExportFormat,
+  grading?: ColorGrading,
 ): Promise<Blob> {
   if (photos.length !== template.cells.length) throw new Error("This collage is incomplete and can't be exported.")
 
@@ -38,6 +40,8 @@ export async function renderCollageBlob(
   const scaleX = EXPORT_SIZE / stageRect.width
   const scaleY = EXPORT_SIZE / stageRect.height
   const mime = format === "jpeg" ? "image/jpeg" : "image/png"
+  // Grade transparent image pixels before compositing them onto the unchanged slot background.
+  const scratch = grading && !isNeutral(grading) ? document.createElement("canvas") : undefined
   try {
     images.forEach((image, index) => {
       const { rect, backgroundColor } = slotSnapshots[index]
@@ -47,7 +51,20 @@ export async function renderCollageBlob(
       const height = rect.height * scaleY
       context.fillStyle = backgroundColor
       context.fillRect(x, y, width, height)
-      drawCover(context, image, x, y, width, height)
+      if (scratch && grading) {
+        scratch.width = Math.max(1, Math.round(width))
+        scratch.height = Math.max(1, Math.round(height))
+        const layer = scratch.getContext("2d", { willReadFrequently: true })
+        if (!layer) throw new Error("Your browser couldn't grade the export image.")
+        layer.imageSmoothingQuality = "high"
+        drawCover(layer, image, 0, 0, scratch.width, scratch.height)
+        const pixels = layer.getImageData(0, 0, scratch.width, scratch.height)
+        applyGrading(pixels.data, grading)
+        layer.putImageData(pixels, 0, 0)
+        context.drawImage(scratch, x, y, width, height)
+      } else {
+        drawCover(context, image, x, y, width, height)
+      }
     })
 
     const raster = await new Promise<Blob>((resolve, reject) => {

@@ -5,6 +5,8 @@ import { downloadCollage, renderCollageBlob } from "./collageExport"
 import type { ExportFormat } from "./collageExport"
 import { resolveCollage } from "./collageStore"
 import type { CollagesStatus, SavedCollage } from "./collageStore"
+import { useGradingFilter } from "./GradingFilter.tsx"
+import type { ColorGrading } from "./colorGrading.ts"
 import "../styles/styles.css"
 
 type PhotoStatus = "loading" | "ready" | "error"
@@ -27,6 +29,7 @@ export function AlbumPreview({
   onRetryPhotos?: () => void
 }) {
   const albumCollages = collages.filter((collage) => collage.albumId === album.id)
+  const { filter, definition } = useGradingFilter(album.grading)
 
   return (
     <div className="album-preview-wrap">
@@ -34,6 +37,7 @@ export function AlbumPreview({
         Back to album
       </a>
       <article className="album-preview" aria-label="Album preview">
+        {definition}
         <h2>{album.title}</h2>
         {photoStatus === "loading" ? (
           <p role="status">Loading album photos…</p>
@@ -50,12 +54,12 @@ export function AlbumPreview({
               Couldn’t load saved collages. The photo list below is not an exportable collage.
               {onRetryCollages && <> <button type="button" onClick={onRetryCollages}>Retry saved collages</button></>}
             </p>
-            <AlbumPhotoList photos={photos} />
+            <AlbumPhotoList photos={photos} filter={filter} />
           </>
         ) : albumCollages.length > 0 ? (
           <div className="album-preview-collages">
             {albumCollages.map((collage) => (
-              <SavedCollagePreview key={`${collage.id}:${collage.updatedAt}`} collage={collage} photos={photos} />
+              <SavedCollagePreview key={`${collage.id}:${collage.updatedAt}`} collage={collage} photos={photos} grading={album.grading} filter={filter} />
             ))}
           </div>
         ) : (
@@ -63,7 +67,7 @@ export function AlbumPreview({
             <p className="album-preview-note">
               No saved collages yet. Showing album photos only; save a collage to preview and export its layout.
             </p>
-            <AlbumPhotoList photos={photos} />
+            <AlbumPhotoList photos={photos} filter={filter} />
           </>
         )}
       </article>
@@ -71,20 +75,20 @@ export function AlbumPreview({
   )
 }
 
-function AlbumPhotoList({ photos }: { photos: Photo[] }) {
+function AlbumPhotoList({ photos, filter }: { photos: Photo[]; filter?: string }) {
   if (photos.length === 0) return <p>No photos to preview yet.</p>
   return (
     <ul className="album-preview-photos">
       {photos.map((photo) => (
         <li key={photo.id}>
-          <img src={photo.src} alt={photo.title || "Photo"} loading="lazy" />
+          <img src={photo.src} alt={photo.title || "Photo"} loading="lazy" style={{ filter }} />
         </li>
       ))}
     </ul>
   )
 }
 
-function SavedCollagePreview({ collage, photos }: { collage: SavedCollage; photos: Photo[] }) {
+function SavedCollagePreview({ collage, photos, grading, filter }: { collage: SavedCollage; photos: Photo[]; grading?: ColorGrading; filter?: string }) {
   const formatId = useId()
   const stageRef = useRef<HTMLDivElement>(null)
   const [format, setFormat] = useState<ExportFormat>("png")
@@ -118,7 +122,7 @@ function SavedCollagePreview({ collage, photos }: { collage: SavedCollage; photo
     setExportError(null)
     setDownloadMessage("")
     try {
-      const blob = await renderCollageBlob(template, slots as Photo[], stageRef.current, format)
+      const blob = await renderCollageBlob(template, slots as Photo[], stageRef.current, format, grading)
       setDownloadMessage(`Downloaded ${downloadCollage(blob, collage.name, format)}`)
     } catch (error) {
       setExportError(error instanceof Error ? error.message : "Couldn’t export this collage. Check the image files and try again.")
@@ -142,6 +146,7 @@ function SavedCollagePreview({ collage, photos }: { collage: SavedCollage; photo
               template={template}
               photos={slots}
               onImageStatus={onImageStatus}
+              imageFilter={filter}
             />
           </div>
 

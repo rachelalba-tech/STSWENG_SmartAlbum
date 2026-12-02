@@ -1,5 +1,6 @@
 import { applyGrading, isNeutral } from "./colorGrading.ts"
 import type { ColorGrading } from "./colorGrading.ts"
+import type { Crop } from "./CropEditor.tsx"
 
 export const API_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "")
 
@@ -73,6 +74,7 @@ export type Album = {
   title: string
   ownerId: string
   description?: string
+  grading?: ColorGrading
 }
 
 export type Photo = {
@@ -85,6 +87,7 @@ export type Photo = {
   albumId: string
   albumIds?: string[]
   tags: string[]
+  editable?: false
 }
 
 export type DuplicateGroup = { keeper: Photo; duplicates: Photo[] }
@@ -120,6 +123,7 @@ function parsePhoto(value: unknown): Photo | null {
     albumId: p.albumId,
     ...(Array.isArray(p.albumIds) ? { albumIds: p.albumIds.filter((id): id is string => typeof id === "string" && id !== "") } : {}),
     tags: Array.isArray(p.tags) ? p.tags.filter((t): t is string => typeof t === "string") : [],
+    ...(p.editable === false ? { editable: false } : {}),
   }
 }
 
@@ -138,6 +142,18 @@ export async function fetchAlbum(id: string): Promise<Album> {
   const body: unknown = await res.json()
   if (!isAlbum(body)) throw new Error("Could not open album")
   return body
+}
+
+export async function albumMembers(albumId: string, method: "GET" | "POST" | "DELETE", username?: string): Promise<string[]> {
+  const res = await apiFetch(`${API_URL}/api/albums/${encodeURIComponent(albumId)}/members`, {
+    method, ...(username ? { headers: { "content-type": "application/json" }, body: JSON.stringify({ username }) } : {}),
+  })
+  if (res.status === 404 && method === "POST") throw new Error("Album or account not found")
+  if (res.status === 409) throw new Error("This album already has 100 contributors")
+  if (!res.ok) throw new Error("Could not update album access")
+  const members: unknown = await res.json()
+  if (!Array.isArray(members) || !members.every((item) => typeof item === "string")) throw new Error("Could not read album access")
+  return members
 }
 
 // GET /api/photos            -> every photo of the user
@@ -251,6 +267,17 @@ export async function updateAlbum(id: string, title: string, description: string
   return writeAlbum(`/${encodeURIComponent(id)}`, "PATCH", title, description)
 }
 
+export async function saveAlbumGrade(id: string, grading: ColorGrading): Promise<Album> {
+  const res = await apiFetch(`${API_URL}/api/albums/${encodeURIComponent(id)}/grade`, {
+    method: "PATCH", headers: { "content-type": "application/json" },
+    body: JSON.stringify(isNeutral(grading) ? null : grading),
+  })
+  if (!res.ok) throw new Error("Could not save album color grading")
+  const album: unknown = await res.json()
+  if (!isAlbum(album)) throw new Error("Could not read saved album color grading")
+  return album
+}
+
 async function writeAlbum(path: string, method: string, title: string, description: string): Promise<Album> {
   const res = await apiFetch(`${API_URL}/api/albums${path}`, {
     method, headers: { "content-type": "application/json" }, body: JSON.stringify({ title, description }),
@@ -337,7 +364,7 @@ function decodeImageBlob(source: Blob): Promise<DecodedImage> {
     })
     img.onerror = () => {
       URL.revokeObjectURL(url)
-      reject(new Error("Could not decode the photo to rotate it"))
+      reject(new Error("Could not decode the photo"))
     }
     img.src = url
   })
@@ -371,24 +398,27 @@ export async function rotateImageBlob(source: Blob, degrees: number): Promise<Bl
 }
 
 export async function saveRotatedPhoto(photo: Photo, degrees: number): Promise<Photo> {
+  return saveEditedPhoto(photo, (source) => rotateImageBlob(source, degrees), "rotated")
+}
+
+async function saveEditedPhoto(photo: Photo, transform: (source: Blob) => Promise<Blob>, action: string): Promise<Photo> {
   const original = await apiFetch(photo.src)
   if (original.status === 404) throw new Error("The photo changed. Reload before editing again.")
-  if (!original.ok) throw new Error("Could not load the photo to rotate it")
-  const rotated = await rotateImageBlob(await original.blob(), degrees)
-  const contentType = rotated.type || "image/png"
+  if (!original.ok) throw new Error("Could not load the photo to edit it")
+  const edited = await transform(await original.blob())
   const res = await apiFetch(`${API_URL}/api/photos/${encodeURIComponent(photo.id)}/image`, {
     method: "PUT",
     headers: {
-      "content-type": contentType,
+      "content-type": edited.type || "image/png",
       "x-original-image": new URL(photo.src, window.location.href).pathname,
     },
-    body: rotated,
+    body: edited,
   })
-  if (res.status === 413) throw new Error("The rotated photo is too large to save (10 MB limit)")
+  if (res.status === 413) throw new Error(`The ${action} photo is too large to save (10 MB limit)`)
   if (res.status === 409) throw new Error("The photo changed. Reload before editing again.")
-  if (!res.ok) throw new Error(`Could not save the rotated photo (${res.status})`)
+  if (!res.ok) throw new Error(`Could not save the ${action} photo (${res.status})`)
   const saved = parsePhoto(await res.json())
-  if (!saved) throw new Error("Could not save the rotated photo: unexpected response")
+  if (!saved) throw new Error(`Could not save the ${action} photo: unexpected response`)
   return saved
 }
 
@@ -420,23 +450,31 @@ export async function gradeImageBlob(source: Blob, grading: ColorGrading): Promi
 
 // Same replace-image endpoint as rotation: the server swaps the file for every album copy and returns the photo.
 export async function saveGradedPhoto(photo: Photo, grading: ColorGrading): Promise<Photo> {
-  const original = await apiFetch(photo.src)
-  if (original.status === 404) throw new Error("The photo changed. Reload before editing again.")
-  if (!original.ok) throw new Error("Could not load the photo to color grade it")
-  const graded = await gradeImageBlob(await original.blob(), grading)
-  const contentType = graded.type || "image/png"
-  const res = await apiFetch(`${API_URL}/api/photos/${encodeURIComponent(photo.id)}/image`, {
-    method: "PUT",
-    headers: {
-      "content-type": contentType,
-      "x-original-image": new URL(photo.src, window.location.href).pathname,
-    },
-    body: graded,
-  })
-  if (res.status === 413) throw new Error("The color-graded photo is too large to save (10 MB limit)")
-  if (res.status === 409) throw new Error("The photo changed. Reload before editing again.")
-  if (!res.ok) throw new Error(`Could not save the color-graded photo (${res.status})`)
-  const saved = parsePhoto(await res.json())
-  if (!saved) throw new Error("Could not save the color-graded photo: unexpected response")
-  return saved
+  return saveEditedPhoto(photo, (source) => gradeImageBlob(source, grading), "color-graded")
+}
+
+export async function cropImageBlob(source: Blob, { left, right, top, bottom }: Crop): Promise<Blob> {
+  if (![left, right, top, bottom].every((value) => Number.isFinite(value) && value >= 0) ||
+      left + right >= 100 || top + bottom >= 100) throw new Error("Select a non-empty crop")
+  if (!await canSaveRotation(source)) throw new Error("Only static JPEG, PNG, and WebP photos can be cropped.")
+  const decoded = await decodeImageBlob(source)
+  try {
+    const x = Math.floor(decoded.width * left / 100)
+    const y = Math.floor(decoded.height * top / 100)
+    const canvas = document.createElement("canvas")
+    canvas.width = Math.ceil(decoded.width * (100 - right) / 100) - x
+    canvas.height = Math.ceil(decoded.height * (100 - bottom) / 100) - y
+    const ctx = canvas.getContext("2d")
+    if (!ctx) throw new Error("Could not crop the photo")
+    ctx.drawImage(decoded.source, x, y, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, source.type, 0.92))
+    if (!blob) throw new Error("Could not crop the photo")
+    return blob
+  } finally {
+    decoded.close()
+  }
+}
+
+export async function saveCroppedPhoto(photo: Photo, crop: Crop): Promise<Photo> {
+  return saveEditedPhoto(photo, (source) => cropImageBlob(source, crop), "cropped")
 }

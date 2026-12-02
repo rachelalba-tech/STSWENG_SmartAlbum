@@ -4,6 +4,9 @@ This file logs meaningful changes, with the newest entry first. Each entry follo
 `YYYY-MM-DD · branch · type(scope): summary (US #n)`.
 
 - 2026-11-30 · feat/collage-export-formats · feat(album): export saved layouts as PDF or a self-contained offline webpage (US #23).
+- 2026-11-30 · feat/shared-event-albums · feat(albums): let owning admins grant and revoke contribution access while uploaders retain their originals (PR #50; US #24).
+- 2026-11-30 · feat/album-color-grading · feat(album): persist a non-destructive color look across album photos, collage preview and export (PR #49; US #20).
+- 2026-11-30 · feat/album-photo-crop · feat(photos): preview and save an edge crop from the album single-photo viewer (PR #48; US #16).
 - 2026-11-30 · US-18 · feat(photos): edit and display persisted photo titles and captions across the gallery and albums (PR #43; US #18).
 - 2026-11-30 · feat/similar-pictures · fix(photos): share gallery deletion, confirm only reviewed quality flags, and fix URL assertions (PR #45; US #12/#13).
 - 2026-11-30 · feat/photo-color-grading · feat(photos): save per-photo color grading and support regular-account signup on a persistent data mount (PR #47; US #19/#27).

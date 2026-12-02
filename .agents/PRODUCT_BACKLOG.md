@@ -331,7 +331,7 @@ As a user, I want to drag and drop photos onto albums so that I can easily desig
 
 As a user, I want to crop photos within album pages so that I do not need to use a separate app to make edits
 
-- **Status:** Not implemented.
+- **Status:** Done — preview and save a crop for a static JPEG, PNG, or WebP from album single view.
 - **Estimate or Story Points:** —
 - **Priority:** Middle
 - **Taken by:** Joed
@@ -407,7 +407,7 @@ As a user, I want to adjust the color grading of individual photos using the sys
 
 As a user, I want to apply consistent color grading across my entire album so that all photos have a consistent look
 
-- **Status:** Not implemented.
+- **Status:** Done — preview, save, and reset an album-only color look shared by every album photo and saved-collage preview/export.
 - **Estimate or Story Points:** 5
 - **Priority:** Low
 - **Taken by:** Joed
@@ -506,7 +506,7 @@ AC3: The photo collage is looks clear and neat even after exporting
 As an admin I want to be able to upload pictures, delete pictures, edit pictures, and create albums so that other people can add pictures into it and see what pictures have been added
 
 
-- **Status:** Partial — admin login, uploads, album creation, photo editing, and library deletion are implemented; shared multi-user albums are not.
+- **Status:** Done — administrators manage their own photos and albums, grant/revoke named contributor access, and detach contributions without deleting the uploader's originals.
 - **Estimate or Story Points:** 4
 - **Priority:** Middle
 - **Taken by:** Joed
@@ -523,7 +523,7 @@ As an admin I want to be able to upload pictures, delete pictures, edit pictures
 
 As a user I want to be able to add pictures to albums, share albums, upload pictures, delete pictures, and edit pictures so that I can also decide on which photos to keep.
 
-- **Status:** Partial — regular accounts can upload, add and detach photos, edit details, and delete photos from their own library. User-to-user album sharing is not implemented.
+- **Status:** Partial — regular accounts can manage their own photos and contribute to albums shared by an admin. Regular accounts cannot grant album access to others.
 - **Estimate or Story Points:** 3
 - **Priority:** Middle
 - **Taken by:** John

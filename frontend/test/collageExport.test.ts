@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest"
 import { downloadCollage, renderCollageBlob } from "../src/app/collageExport.ts"
 import type { CollageTemplate } from "../src/app/collageTemplates.ts"
+import { NEUTRAL_GRADING } from "../src/app/colorGrading.ts"
 
 const template: CollageTemplate = {
   id: "test-grid",
@@ -73,7 +74,7 @@ function rect(left: number, top: number, width: number, height: number): DOMRect
   return { x: left, y: top, left, top, right: left + width, bottom: top + height, width, height, toJSON: () => ({}) }
 }
 
-function setupCanvas(toBlob?: HTMLCanvasElement["toBlob"]) {
+function setupCanvas(toBlob?: HTMLCanvasElement["toBlob"], scratch?: HTMLCanvasElement) {
   const canvas = document.createElement("canvas")
   let fillStyle = ""
   const operations: Array<{ type: "fill" | "draw"; color?: string; rect?: number[] }> = []
@@ -89,8 +90,9 @@ function setupCanvas(toBlob?: HTMLCanvasElement["toBlob"]) {
   Object.defineProperty(canvas, "getContext", { value: () => context })
   Object.defineProperty(canvas, "toBlob", { value: blobCallback })
   const createElement = document.createElement.bind(document)
+  let count = 0
   vi.spyOn(document, "createElement").mockImplementation(((tagName: string) =>
-    tagName === "canvas" ? canvas : createElement(tagName)) as typeof document.createElement)
+    tagName === "canvas" ? (++count > 1 && scratch ? scratch : canvas) : createElement(tagName)) as typeof document.createElement)
   vi.stubGlobal("Image", MockImage)
   return { canvas, context, blobCallback, operations }
 }
@@ -177,6 +179,20 @@ test("exports a real square PDF page from the same rendered collage", async () =
   expect(blob.type).toBe("application/pdf")
   expect(doc.getPageCount()).toBe(1)
   expect(doc.getPage(0).getSize()).toEqual({ width: 576, height: 576 })
+})
+
+test("grades each image layer without grading its alpha or the collage background", async () => {
+  const layer = document.createElement("canvas")
+  const putImageData = vi.fn()
+  Object.defineProperty(layer, "getContext", { value: () => ({
+    drawImage: vi.fn(), getImageData: () => ({ data: new Uint8ClampedArray([100, 100, 100, 128]) }), putImageData,
+  }) })
+  const { context } = setupCanvas(undefined, layer)
+  await renderCollageBlob(template, photos, setupStage(), "png", { ...NEUTRAL_GRADING, brightness: 100 })
+  expect(putImageData).toHaveBeenCalledTimes(4)
+  expect(Array.from(putImageData.mock.calls[0][0].data)).toEqual([164, 164, 164, 128])
+  expect(context.drawImage).toHaveBeenCalledWith(layer, 30, 30, 1155, 1155)
+  expect(context.fillRect).toHaveBeenCalledWith(0, 0, 2400, 2400)
 })
 
 test("refuses a browser fallback MIME instead of downloading the wrong format", async () => {

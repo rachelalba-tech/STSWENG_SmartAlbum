@@ -92,6 +92,18 @@ test("shows captions and retains a failed photo details edit for retry", async (
   expect(save).toHaveBeenLastCalledWith(named, "Sunset", "New caption")
 })
 
+test("opens a crop preview and saves the selected trim", async () => {
+  const save = vi.fn().mockResolvedValue(undefined)
+  render(<PhotoGallery photos={photos} onCrop={save} />)
+  fireEvent.click(screen.getByRole("button", { name: "Open First photo" }))
+  fireEvent.click(screen.getByRole("button", { name: "Crop photo" }))
+  fireEvent.load(screen.getByRole("img", { name: "First photo" }))
+  fireEvent.change(screen.getByRole("slider", { name: /trim left/i }), { target: { value: "25" } })
+  fireEvent.click(screen.getByRole("button", { name: "Save crop" }))
+  await screen.findByRole("button", { name: "Crop photo" })
+  expect(save).toHaveBeenCalledWith(photos[0], { left: 25, top: 0, right: 0, bottom: 0 })
+})
+
 test("shows an upload path when the gallery is empty", () => {
   render(<PhotoGallery photos={[]} />)
 
