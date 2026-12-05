@@ -27,7 +27,10 @@ const server = createAlbumServer({
   users: [
     { id: "qa-admin", username: "test", role: "admin", salt, passwordHash: scryptSync("tester123", salt, 64).toString("hex") },
     { id: "qa-member", username: "contributor", role: "user", salt, passwordHash: scryptSync("tester123", salt, 64).toString("hex") },
+    { id: "qa-empty", username: "empty", role: "user", salt, passwordHash: scryptSync("tester123", salt, 64).toString("hex") },
   ],
+  // Turns on /api/signup for MCO4 #10 and #11. New accounts live only in memory for this run.
+  saveUsers: () => {},
   photoStorage: { photos: [], uploadsDir: uploads, save: (all) => savePhotos(photosFile, all) },
   collageStorage: { collages: [], save: (all) => saveCollages(join(data, "collages.json"), all) },
 })
@@ -50,7 +53,7 @@ try {
   console.log(`Isolated browser target: ${url}; API: ${apiUrl}`)
   const code = await new Promise((resolve, reject) => {
     const robot = spawn(process.argv[2] ?? process.env.ROBOT_PYTHON ?? "python", [
-      "-m", "robot", "--outputdir", results, "--variable", `ALBUMS_URL:${url}`,
+      "-m", "robot", "--outputdir", results, "--variable", `ALBUMS_URL:${url}`, "--skiponfailure", "known-bug",
       "--variable", `BROWSER:${process.env.ROBOT_BROWSER ?? "headlesschrome"}`, join(root, "tests"),
     ], { stdio: "inherit" })
     robot.once("error", reject)

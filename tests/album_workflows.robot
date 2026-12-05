@@ -1,5 +1,5 @@
 *** Settings ***
-Documentation     Shared-file membership, saved order, collage and non-destructive deletion regressions.
+Documentation     Shared-file membership, saved order, collage and non-destructive deletion regressions
 Resource          album.resource
 Suite Setup       Open Smart Album
 Suite Teardown    Close All Browsers
@@ -8,7 +8,7 @@ Test Teardown     Run Keyword If Test Failed    Capture Page Screenshot
 
 *** Test Cases ***
 Library Copies Preserve Source Order And Work In Collages
-    [Tags]    US-2    US-4    US-6    US-7    US-21
+    [Tags]    US-2    US-4    US-6    US-7    US-21    TC3
     ${source}=    Unique Album Name
     Create Album    ${source}
     ${before}=    Get Photo Count

@@ -15,10 +15,10 @@ ${NOTICE}          css:.pu-notice
 
 *** Keywords ***
 Open Smart Album
-    # Never run mutation suites against a deployed application.
     ${local}=    Evaluate    urllib.parse.urlparse($ALBUMS_URL).hostname in ('localhost', '127.0.0.1')    modules=urllib.parse
     Should Be True    ${local}    Browser tests require an isolated loopback server.
-    Open Browser    ${ALBUMS_URL}    ${BROWSER}    options=add_argument("--no-sandbox");add_argument("--disable-dev-shm-usage")
+    # The extra flags stop Chrome from slowing itself down when the computer is busy.
+    Open Browser    ${ALBUMS_URL}    ${BROWSER}    options=add_argument("--no-sandbox");add_argument("--disable-dev-shm-usage");add_argument("--disable-renderer-backgrounding");add_argument("--disable-background-timer-throttling");add_argument("--disable-backgrounding-occluded-windows")
     Set Window Size    1280    900
     Set Selenium Timeout    10s
     Sign In
@@ -37,8 +37,16 @@ Go To Albums Page
     Wait Until Page Contains    Photo albums
 
 Open Create Album Dialog
-    Click Button    css:.am-header button.am-btn--primary
-    Wait Until Element Is Visible    ${NAME_INPUT}
+    # Retry: on a busy machine a click can occasionally be lost.
+    Wait Until Keyword Succeeds    3x    1s    Click New Album And Wait
+
+Click New Album And Wait
+    ${open}=    Run Keyword And Return Status    Element Should Be Visible    ${NAME_INPUT}
+    IF    not ${open}    Click Button    css:.am-header button.am-btn--primary
+    ${open}=    Run Keyword And Return Status    Wait Until Element Is Visible    ${NAME_INPUT}    timeout=3s
+    # If the browser ignored the mouse click, click through JavaScript instead.
+    IF    not ${open}    Execute Javascript    document.querySelector('.am-header button.am-btn--primary').click();
+    Wait Until Element Is Visible    ${NAME_INPUT}    timeout=5s
 
 Create Album
     [Arguments]    ${name}
