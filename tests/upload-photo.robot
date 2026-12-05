@@ -8,7 +8,7 @@ Test Teardown     Run Keyword If Test Failed    Capture Page Screenshot
 
 *** Test Cases ***
 Upload Several Photos At Once
-    [Tags]    US-9    TC-01
+    [Tags]    US-9    TC-01    TC4    TC6
     ${album}=    Unique Album Name
     Create Album    ${album}
     ${before}=    Get Photo Count
@@ -24,7 +24,7 @@ Upload Several Photos At Once
     Capture Page Screenshot    uploaded-images.png
 
 Uploaded Photo Is Still There After Refresh
-    [Tags]    US-9    TC-11
+    [Tags]    US-9    TC-11    TC4
     ${album}=    Unique Album Name
     Create Album    ${album}
     ${before}=    Get Photo Count
@@ -170,7 +170,7 @@ Removing A Queued Photo Does Not Upload It
     Library Should Contain Photos    ${expected}
 
 Upload Photo Without Selecting An Album
-    [Tags]    US-9
+    [Tags]    US-9    TC5
     ${before}=    Get Photo Count
     Go To    ${ALBUMS_URL}/#/upload
     Wait Until Element Is Visible    id:pu-album

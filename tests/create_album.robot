@@ -1,5 +1,5 @@
 *** Settings ***
-Documentation     Persistent album creation, validation, and details (US #1/#3/#8).
+Documentation     Persistent album creation, validation, and details (US 1,3,8)
 Resource          album.resource
 Suite Setup       Open Smart Album
 Suite Teardown    Close All Browsers
@@ -8,18 +8,18 @@ Test Teardown     Run Keyword If Test Failed    Capture Page Screenshot
 
 *** Test Cases ***
 Create Button Disabled When Name Is Empty
-    [Tags]    US-1
+    [Tags]    US-1    TC1
     Open Create Album Dialog
     Element Should Be Disabled    ${CREATE_BTN}
 
 Create Button Disabled When Name Is Only Spaces
-    [Tags]    US-1
+    [Tags]    US-1    TC1
     Open Create Album Dialog
     Input Text    ${NAME_INPUT}    ${SPACE}${SPACE}${SPACE}
     Element Should Be Disabled    ${CREATE_BTN}
 
 Created Album Persists And Can Be Opened After Refresh
-    [Tags]    US-1    US-3
+    [Tags]    US-1    US-3    TC1
     ${name}=    Unique Album Name
     Create Album    ${name}
     Reload Page
