@@ -127,14 +127,18 @@ Planned parts (from `PROPOSAL.md`): web front end, back-end server, photo analys
   `POST /api/login` validates scrypt hashes and issues an 8-hour HTTP-only session cookie;
   `GET /api/session` restores the server identity and `POST /api/logout` revokes it (PR #27; US #26).
   All data routes require a session and derive ownership from it, not client IDs/localStorage.
-  Only admins create and label albums; the UI hides these controls for regular users.
+  Both users and admins can create, rename, and manage their own albums; the only role difference
+  is that only admins can see and use **Manage album access** to share their albums (user accounts
+  cannot view this control or call `/api/albums/:id/members`).
   Sessions are process-local (restart signs everyone out), capped at 1000; login has bounded
   hashing concurrency and a 20-attempt/IP/minute limit. Cross-origin mutations are checked;
   allowed browsers are the production and staging frontends and loopback HTTP. HTTPS cookies use SameSite=None
   and Secure, requiring third-party cookies on cross-site deployments; prefer a same-origin proxy.
   The checked-in `test` / `tester123` administrator is a demo, not production provisioning.
-  `POST /api/signup` creates regular accounts with case-insensitive, unverified emails and shares
-  the login throttle (US #27; PR #47). Configure `SMARTALBUM_DATA_DIR` on a persistent backend disk
+  `POST /api/signup` creates `user` or `admin` accounts (defaulting to `user` when omitted) with
+  case-insensitive, unverified emails and shares the login throttle (US #27; PR #47). At startup,
+  pre-existing user records without `roleAssigned: true` are migrated to `admin`. The top-right
+  header displays a role badge (`Admin` / `User`) next to the username. Configure `SMARTALBUM_DATA_DIR` on a persistent backend disk
   and migrate existing stores before switching. Owning admins grant or revoke access to individual
   accounts in **Manage album access** (US #24). Invited accounts see the album, its saved collages
   and photos, and can contribute from the upload page or their library. Only the uploader can

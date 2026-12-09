@@ -31,9 +31,9 @@ export async function login(username: string, password: string): Promise<User> {
   return user
 }
 
-export async function signUp(name: string, email: string, password: string): Promise<void> {
+export async function signUp(name: string, email: string, password: string, role: "admin" | "user" = "user"): Promise<void> {
   const res = await apiFetch(`${API_URL}/api/signup`, {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, email, password }),
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, email, password, role }),
   })
   if (res.status === 409) throw new Error("An account with this email already exists. Sign in instead.")
   if (res.status === 429) throw new Error("Too many attempts. Wait one minute and try again.")

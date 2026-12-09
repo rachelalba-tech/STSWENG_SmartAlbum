@@ -6,7 +6,7 @@ import { loadCollages, saveCollages } from "./collage-store.ts"
 import { createAlbumServer } from "./http.ts"
 import { loadPhotos, savePhotos } from "./photo-store.ts"
 import { loadAlbums, saveAlbums } from "./store.ts"
-import { loadUsers, saveUsers } from "./user-store.ts"
+import { defaultExistingUsersToAdmin, loadUsers, saveUsers } from "./user-store.ts"
 
 
 const seedDir = fileURLToPath(new URL("../data/", import.meta.url))
@@ -26,6 +26,7 @@ if (dataDir !== seedDir) {
 
 const photos = loadPhotos(photosFile)
 const users = loadUsers(usersFile)
+if (defaultExistingUsersToAdmin(users)) saveUsers(usersFile, users)
 const collages = loadCollages(collagesFile)
 const server = createAlbumServer({
   albums: loadAlbums(dataFile),

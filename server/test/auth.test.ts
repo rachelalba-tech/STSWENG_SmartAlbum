@@ -94,7 +94,7 @@ test("sessions rotate, expire, and are revoked by logout with HTTP-only cookies"
   })
 })
 
-test("ownership comes from sessions, and only admins create or label albums", async () => {
+test("ownership comes from sessions, and only admins manage album access", async () => {
   await fixture(async (base) => {
     const { cookie } = await signIn(base, "member")
     const headers = { cookie }
@@ -108,9 +108,15 @@ test("ownership comes from sessions, and only admins create or label albums", as
     assert.equal((await fetch(base + `/api/photos/${memberPhoto.id}/image`, { method: "PUT", headers: { ...headers, "content-type": "image/png", "x-original-image": memberPhoto.src }, body: new Uint8Array([4, 5, 6]) })).status, 200)
     assert.deepEqual(await (await fetch(base + "/api/collages", { headers })).json(), [])
     assert.equal((await (await fetch(base + "/api/photos", { headers })).json()).length, 1)
-    for (const [route, method] of [["/api/albums", "POST"], ["/api/albums/m", "PATCH"]]) {
-      assert.equal((await fetch(base + route, { ...json({ title: "Fake", ownerId: "admin", role: "admin" }), method, headers: { ...headers, "content-type": "application/json" } })).status, 403)
-    }
+    // Regular users can create and label their own albums, with ownership derived from the session.
+    const memberCreated = await fetch(base + "/api/albums", { ...json({ title: "Mine", ownerId: "admin", role: "admin" }), headers: { ...headers, "content-type": "application/json" } })
+    assert.equal(memberCreated.status, 201)
+    assert.equal((await memberCreated.json()).ownerId, "member")
+    assert.equal((await fetch(base + "/api/albums/m", { ...json({ title: "Renamed" }), method: "PATCH", headers: { ...headers, "content-type": "application/json" } })).status, 200)
+    assert.equal((await fetch(base + "/api/albums/a", { ...json({ title: "Foreign" }), method: "PATCH", headers: { ...headers, "content-type": "application/json" } })).status, 404)
+    // Regular users cannot manage album access or share even their own albums.
+    assert.equal((await fetch(base + "/api/albums/m/members", { headers })).status, 404)
+    assert.equal((await fetch(base + "/api/albums/m/members", { ...json({ username: "outsider" }), headers: { ...headers, "content-type": "application/json" } })).status, 404)
     const admin = await signIn(base)
     const created = await fetch(base + "/api/albums", { ...json({ title: "Created", ownerId: "member" }), headers: { cookie: admin.cookie, "content-type": "application/json" } })
     assert.equal(created.status, 201)

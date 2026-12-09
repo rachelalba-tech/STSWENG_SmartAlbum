@@ -1,19 +1,19 @@
 import { useState, type FormEvent } from "react"
 import { Images, UserPlus } from "lucide-react"
 import "../styles/styles.css"
-import "../styles/styles.css"
 import { signUp } from "./api.ts"
 import { validateSignup } from "./signUpValidation.ts"
 
 type SignUpPageProps = {
   onSignedUp: (email: string) => void
-  register?: (name: string, email: string, password: string) => Promise<void>
+  register?: (name: string, email: string, password: string, role: "admin" | "user") => Promise<void>
 }
 
 export function SignUpPage({ onSignedUp, register = signUp }: SignUpPageProps) {
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [role, setRole] = useState<"user" | "admin">("user")
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -28,7 +28,7 @@ export function SignUpPage({ onSignedUp, register = signUp }: SignUpPageProps) {
     setError(null)
     setSubmitting(true)
     try {
-      await register(name.trim(), email.trim(), password)
+      await register(name.trim(), email.trim(), password, role)
       onSignedUp(email.trim().toLowerCase())
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not create your account")
@@ -97,6 +97,32 @@ export function SignUpPage({ onSignedUp, register = signUp }: SignUpPageProps) {
                 onChange={(event) => setPassword(event.target.value)}
                 required
               />
+
+              <fieldset className="login-role" disabled={submitting}>
+                <legend>Account type</legend>
+                <div className="login-role-options">
+                  <label className={`login-role-option${role === "user" ? " is-selected" : ""}`}>
+                    <input
+                      type="radio"
+                      name="role"
+                      value="user"
+                      checked={role === "user"}
+                      onChange={() => setRole("user")}
+                    />
+                    <span>User</span>
+                  </label>
+                  <label className={`login-role-option${role === "admin" ? " is-selected" : ""}`}>
+                    <input
+                      type="radio"
+                      name="role"
+                      value="admin"
+                      checked={role === "admin"}
+                      onChange={() => setRole("admin")}
+                    />
+                    <span>Admin</span>
+                  </label>
+                </div>
+              </fieldset>
 
               {error && <p className="login-error" role="alert">{error}</p>}
 

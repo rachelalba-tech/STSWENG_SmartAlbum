@@ -6,6 +6,7 @@ export type User = {
   // For accounts made through sign up this is the (lowercased) email, so people log in with their email.
   username: string
   role: "admin" | "user"
+  roleAssigned?: boolean
   salt: string
   passwordHash: string
   name?: string
@@ -20,7 +21,7 @@ export const MIN_PASSWORD_LENGTH = 8
 export const MAX_PASSWORD_LENGTH = 1024
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export type SignupInput = { name: string; email: string; password: string }
+export type SignupInput = { name: string; email: string; password: string; role: "admin" | "user" }
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase()
 
@@ -60,7 +61,10 @@ export function parseSignupInput(value: unknown): { input: SignupInput } | { err
   }
   if (body.password.length > MAX_PASSWORD_LENGTH) return { error: `password must be at most ${MAX_PASSWORD_LENGTH} characters` }
 
-  return { input: { name, email, password: body.password } }
+  const role = body.role === undefined ? "user" : body.role
+  if (role !== "admin" && role !== "user") return { error: "account type must be admin or user" }
+
+  return { input: { name, email, password: body.password, role } }
 }
 
 // Existing accounts are matched case-insensitively on email, including older accounts whose username is an email.

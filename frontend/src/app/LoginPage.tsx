@@ -54,7 +54,7 @@ export function LoginPage({ onLogin, authenticate = login, notice }: LoginPagePr
             {notice && <p className="login-notice" role="status">{notice}</p>}
 
             <form className="login-form" onSubmit={handleSubmit}>
-              <label htmlFor="login-username">Email or username</label>
+              <label htmlFor="login-username">Email</label>
               <input
                 id="login-username"
                 name="username"

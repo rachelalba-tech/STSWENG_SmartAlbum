@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import App from "../src/app/App.tsx"
 import { LoginPage } from "../src/app/LoginPage.tsx"
+import { SignUpPage } from "../src/app/SignUpPage.tsx"
 
 beforeEach(() => {
   window.localStorage.clear()
@@ -56,7 +57,7 @@ test("an expired API session returns to login and clears private views", async (
   render(<App />)
   await screen.findByRole("button", { name: "Log out" })
   await screen.findByRole("heading", { name: "Photo albums" })
-  expect(screen.queryByRole("button", { name: "New album" })).toBeNull()
+  expect(screen.getByRole("button", { name: "New album" })).toBeTruthy()
   act(() => window.dispatchEvent(new Event("session-expired")))
   expect(screen.getByRole("heading", { name: "Welcome back" })).toBeTruthy()
   expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull()
@@ -81,4 +82,54 @@ test("shows an error when credentials are rejected", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }))
 
   expect((await screen.findByRole("alert")).textContent).toBe("Incorrect username or password")
+})
+
+test("shows the account role badge next to the username in the header", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(url.endsWith("/api/session") ? JSON.stringify({ id: "a1", username: "boss", role: "admin" }) : "[]")))
+  render(<App />)
+  await screen.findByText("boss")
+  expect(document.querySelector(".app-role-badge")?.textContent).toBe("Admin")
+  cleanup()
+
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(url.endsWith("/api/session") ? JSON.stringify({ id: "u1", username: "member", role: "user" }) : "[]")))
+  render(<App />)
+  await screen.findByText("member")
+  expect(document.querySelector(".app-role-badge")?.textContent).toBe("User")
+})
+
+test("sign up lets the user choose between user and admin account types", async () => {
+  const register = vi.fn(async () => {})
+  const onSignedUp = vi.fn()
+  render(<SignUpPage onSignedUp={onSignedUp} register={register} />)
+
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ann Reyes" } })
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ann@example.com" } })
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse" } })
+  fireEvent.click(screen.getByRole("radio", { name: "Admin" }))
+  fireEvent.click(screen.getByRole("button", { name: "Sign up" }))
+
+  await waitFor(() => expect(register).toHaveBeenCalledWith("Ann Reyes", "ann@example.com", "correct horse", "admin"))
+  expect(onSignedUp).toHaveBeenCalledWith("ann@example.com")
+})
+
+test("only admin owners see Manage album access on their album page", async () => {
+  window.location.hash = "#/albums/a1"
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url.endsWith("/api/session")) return new Response(JSON.stringify({ id: "u1", username: "member", role: "user" }))
+    if (url.endsWith("/api/albums/a1")) return new Response(JSON.stringify({ id: "a1", title: "My Album", ownerId: "u1" }))
+    return new Response("[]")
+  }))
+  render(<App />)
+  await screen.findByRole("button", { name: "Edit album details" })
+  expect(screen.queryByRole("button", { name: "Manage album access" })).toBeNull()
+  cleanup()
+
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url.endsWith("/api/session")) return new Response(JSON.stringify({ id: "a1-owner", username: "boss", role: "admin" }))
+    if (url.endsWith("/api/albums/a1")) return new Response(JSON.stringify({ id: "a1", title: "Admin Album", ownerId: "a1-owner" }))
+    return new Response("[]")
+  }))
+  render(<App />)
+  await screen.findByRole("button", { name: "Edit album details" })
+  expect(screen.getByRole("button", { name: "Manage album access" })).toBeTruthy()
 })

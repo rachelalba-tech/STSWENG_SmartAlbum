@@ -1,5 +1,29 @@
 [
-  { "id": "opening", "title": "Opening ceremony", "ownerId": "demo-user" },
-  { "id": "reception", "title": "Reception", "ownerId": "demo-user" },
-  { "id": "afterparty", "title": "After party", "ownerId": "demo-user" }
+  {
+    "id": "opening",
+    "title": "Opening ceremony",
+    "ownerId": "demo-user"
+  },
+  {
+    "id": "reception",
+    "title": "Reception",
+    "ownerId": "demo-user"
+  },
+  {
+    "id": "afterparty",
+    "title": "After party",
+    "ownerId": "demo-user"
+  },
+  {
+    "id": "a7770cbc-0caa-4ac5-b948-504309939909",
+    "title": "test",
+    "description": "",
+    "ownerId": "7cbf5a86-220a-4551-a734-6e1212b710c8"
+  },
+  {
+    "id": "c9259e1d-637c-447e-a43e-69541104e7a2",
+    "title": "test",
+    "description": "",
+    "ownerId": "f8235fe2-5d74-4f78-bcb9-e0efbedb6f5a"
+  }
 ]
