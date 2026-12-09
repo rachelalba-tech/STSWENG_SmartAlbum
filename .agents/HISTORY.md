@@ -3,6 +3,12 @@
 This file logs meaningful changes, with the newest entry first. Each entry follows this format:
 `YYYY-MM-DD · branch · type(scope): summary (US #n)`.
 
+<<<<<<< Updated upstream
+=======
+- 2026-12-09 · main (uncommitted) · feat(auth): allow user accounts to create and edit their own albums, restricting only Manage album access (album sharing) to admins (US #24/#25).
+- 2026-12-09 · main (uncommitted) · feat(auth): add Admin/User account type option to sign up, show role badge next to username in header, and default pre-existing users to admin (US #27).
+- 2026-12-09 · main (uncommitted) · fix(ui): style Manage album access panel/buttons to match the album UI and enable photo cropping in Photos tab single view (US #16/#24).
+>>>>>>> Stashed changes
 - 2026-11-30 · feat/collage-export-formats · feat(album): export saved layouts as PDF or a self-contained offline webpage (US #23).
 - 2026-11-30 · feat/shared-event-albums · feat(albums): let owning admins grant and revoke contribution access while uploaders retain their originals (PR #50; US #24).
 - 2026-11-30 · feat/album-color-grading · feat(album): persist a non-destructive color look across album photos, collage preview and export (PR #49; US #20).

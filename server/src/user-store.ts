@@ -10,6 +10,7 @@ function isUser(value: unknown): value is User {
     typeof user.username === "string" &&
     user.username !== "" &&
     (user.role === "admin" || user.role === "user") &&
+    (user.roleAssigned === undefined || typeof user.roleAssigned === "boolean") &&
     typeof user.salt === "string" && /^[a-f0-9]{32}$/.test(user.salt) &&
     typeof user.passwordHash === "string" && /^[a-f0-9]{128}$/.test(user.passwordHash) &&
     (user.name === undefined || typeof user.name === "string") &&
@@ -27,6 +28,18 @@ export function loadUsers(file: string): User[] {
     throw new Error(`Invalid user file: ${file}`)
   }
   return parsed
+}
+
+export function defaultExistingUsersToAdmin(users: User[]): boolean {
+  let changed = false
+  for (const user of users) {
+    if (user.roleAssigned !== true) {
+      user.role = "admin"
+      user.roleAssigned = true
+      changed = true
+    }
+  }
+  return changed
 }
 
 // Write to a temp file and rename it into place, so a crash mid-write can never leave a half-written users.json.

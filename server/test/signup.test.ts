@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 import { createAlbumServer } from "../src/http.ts"
-import { loadUsers, saveUsers } from "../src/user-store.ts"
+import { defaultExistingUsersToAdmin, loadUsers, saveUsers } from "../src/user-store.ts"
 import { hashPassword, type User } from "../src/users.ts"
 
 async function fixture(run: (f: {
@@ -118,7 +118,7 @@ test("sign up validates its input", async () => {
       { ...valid, email: "not-an-email" }, { ...valid, email: "a b@example.com" }, { ...valid, email: undefined },
       { ...valid, email: `${"a".repeat(250)}@example.com` },
       { ...valid, password: "short" }, { ...valid, password: undefined }, { ...valid, password: 12345678 },
-      { ...valid, password: "p".repeat(1025) }, [], "text", null,
+      { ...valid, password: "p".repeat(1025) }, { ...valid, role: "owner" }, { ...valid, role: 123 }, [], "text", null,
     ]
     for (const body of bad) assert.equal((await signUp(base, body)).status, 400, JSON.stringify(body)?.slice(0, 60))
 
@@ -146,6 +146,30 @@ test("a failed save rolls the new account back so the email can be used again", 
     assert.equal(readFileSync(usersFile, "utf8"), before)
     assert.equal((await login(base, "ann@example.com", valid.password)).status, 401)
     assert.equal((await signUp(base, valid)).status, 201)
+  })
+})
+
+test("sign up supports choosing admin or user and defaults pre-existing users to admin", async () => {
+  await fixture(async ({ base, users, usersFile }) => {
+    const adminRes = await signUp(base, { ...valid, email: "boss@example.com", role: "admin" })
+    assert.equal(adminRes.status, 201)
+    assert.equal((await adminRes.json() as { role: string }).role, "admin")
+
+    const userRes = await signUp(base, { ...valid, email: "guest@example.com", role: "user" })
+    assert.equal(userRes.status, 201)
+    assert.equal((await userRes.json() as { role: string }).role, "user")
+
+    // Simulate a pre-existing user record created before account-type selection existed.
+    const legacy: User = { id: "legacy-1", username: "legacy@example.com", email: "legacy@example.com", role: "user", ...await hashPassword("legacy-pass") }
+    users.push(legacy)
+    saveUsers(usersFile, users)
+
+    const loaded = loadUsers(usersFile)
+    assert.equal(defaultExistingUsersToAdmin(loaded), true)
+    assert.equal(loaded.find((u) => u.id === "legacy-1")?.role, "admin")
+    assert.equal(loaded.find((u) => u.email === "guest@example.com")?.role, "user")
+    assert.equal(loaded.find((u) => u.email === "boss@example.com")?.role, "admin")
+    assert.equal(defaultExistingUsersToAdmin(loaded), false)
   })
 })
 

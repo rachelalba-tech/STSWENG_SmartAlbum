@@ -553,7 +553,7 @@ export function createAlbumServer({ albums, ownerId: demoOwnerId, saveAlbums, us
         if (raw === undefined) return
         const parsed = parseSignupInput(raw)
         if ("error" in parsed) { send(res, 400, { error: parsed.error }); return }
-        const { name, email, password } = parsed.input
+        const { name, email, password, role } = parsed.input
         // Sign up shares the login throttle: hashing is as expensive as signing in.
         const ip = req.socket.remoteAddress ?? "unknown"
         const attempt = attempts.get(ip) ?? { count: 0, expires: Date.now() + 60_000 }
@@ -568,7 +568,7 @@ export function createAlbumServer({ albums, ownerId: demoOwnerId, saveAlbums, us
         try { hashed = await hashPassword(password) } finally { loginWork-- }
         // Another request may have registered the same email while the password was being hashed.
         if (emailTaken(users, email)) { send(res, 409, { error: "An account with this email already exists" }); return }
-        const created: User = { id: randomUUID(), username: email, email, name, role: "user", ...hashed }
+        const created: User = { id: randomUUID(), username: email, email, name, role, roleAssigned: true, ...hashed }
         users.push(created)
         try { saveUsers(users) } catch (err) { users.pop(); throw err }
         send(res, 201, toPublicUser(created))
@@ -588,10 +588,6 @@ export function createAlbumServer({ albums, ownerId: demoOwnerId, saveAlbums, us
     // Omitting users is only for existing injected-owner unit fixtures, never the runtime entry point.
     if (users !== undefined && !session) { req.resume(); send(res, 401, { error: "sign in required" }); return }
     const ownerId = session?.user.id ?? demoOwnerId
-    if (session?.user.role !== "admin" && users !== undefined &&
-      /^\/api\/albums(?:\/[^/]+)?$/.test(url.pathname) && ["POST", "PATCH"].includes(req.method ?? "")) {
-      req.resume(); send(res, 403, { error: "only administrators create and label albums" }); return
-    }
 
     const albumRoute = url.pathname.match(/^\/api\/albums(?:\/([^/]+))?$/)
     if (albumRoute && ["POST", "PATCH", "DELETE"].includes(req.method ?? "")) {

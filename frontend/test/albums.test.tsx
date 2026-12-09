@@ -75,6 +75,16 @@ test("opened empty album uses the album-specific empty state", () => {
   expect(screen.getByText("Upload photos to this album and they will appear here.")).toBeTruthy()
 })
 
+<<<<<<< Updated upstream
+=======
+test("opened album styles the manage album access button consistently and hides it when disallowed", () => {
+  const { rerender } = render(<AlbumPage album={albums[0]} photos={photos} onUpdate={async () => {}} canManageAccess />)
+  expect(screen.getByRole("button", { name: "Manage album access" }).className).toContain("am-btn")
+  rerender(<AlbumPage album={albums[0]} photos={photos} onUpdate={async () => {}} canManageAccess={false} />)
+  expect(screen.queryByRole("button", { name: "Manage album access" })).toBeNull()
+})
+
+>>>>>>> Stashed changes
 test("reads the album id from the hash", () => {
   expect(albumIdFromHash("#/albums/opening")).toBe("opening")
   expect(albumIdFromHash("#/albums/a%20b")).toBe("a b")

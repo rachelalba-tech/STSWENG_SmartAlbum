@@ -50,7 +50,7 @@ function replacePhotoDetails(photos: Photo[], previousSrc: string, saved: Photo)
     : p)
 }
 
-function AlbumListRoute({ canLabel, viewerId }: { canLabel: boolean; viewerId: string }) {
+function AlbumListRoute({ viewerId }: { viewerId: string }) {
   const [albums, setAlbums] = useState<ManagedAlbum[] | null>(null)
   const [photos, setPhotos] = useState<Photo[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -86,7 +86,6 @@ function AlbumListRoute({ canLabel, viewerId }: { canLabel: boolean; viewerId: s
         </p>
       )}
       <AlbumManager
-        canLabel={canLabel}
         albums={albums}
         photos={photos}
         collages={collages}
@@ -118,7 +117,7 @@ function AlbumListRoute({ canLabel, viewerId }: { canLabel: boolean; viewerId: s
   )
 }
 
-function AlbumRoute({ id, preview = false, canLabel, viewerId }: { id: string; preview?: boolean; canLabel: boolean; viewerId: string }) {
+function AlbumRoute({ id, preview = false, isAdmin, viewerId }: { id: string; preview?: boolean; isAdmin: boolean; viewerId: string }) {
   const [album, setAlbum] = useState<Album | null>(null)
   const [photos, setPhotos] = useState<Photo[]>([])
   const [photoStatus, setPhotoStatus] = useState<"loading" | "ready" | "error">("loading")
@@ -216,7 +215,8 @@ function AlbumRoute({ id, preview = false, canLabel, viewerId }: { id: string; p
           <AlbumPage
             album={album} photos={photos} library={library} onRemove={removePhoto} onPhotosChanged={reloadPhotos}
             owner={owner}
-            onUpdate={canLabel && owner ? async (title, description) => setAlbum(await updateAlbum(id, title, description)) : undefined}
+            canManageAccess={isAdmin && owner}
+            onUpdate={owner ? async (title, description) => setAlbum(await updateAlbum(id, title, description)) : undefined}
             onSaveAlbumGrade={owner ? async (grading) => setAlbum(await saveAlbumGrade(id, grading)) : undefined}
             onReorder={owner ? async (ids) => setPhotos(await reorderAlbumPhotos(id, ids)) : undefined}
             onAdd={async (ids) => setPhotos(await addPhotosToAlbum(id, ids))}
@@ -415,6 +415,9 @@ export default function App() {
         <div className="app-account">
           <span className="avatar" aria-hidden="true">{(currentUser.name ?? currentUser.username).slice(0, 1).toUpperCase()}</span>
           <span className="app-username">{currentUser.name ?? currentUser.username}</span>
+          <span className={`app-role-badge app-role-badge--${currentUser.role}`}>
+            {currentUser.role === "admin" ? "Admin" : "User"}
+          </span>
           <button disabled={loggingOut} onClick={async () => {
             setLoggingOut(true); setAccountError(null)
             try { await logout(); setCurrentUser(null) } catch (err) {
@@ -427,15 +430,15 @@ export default function App() {
       {accountError && <p role="alert">{accountError}</p>}
       {previewId ? (
         // Keyed so switching between album and preview of the same id refetches and remounts.
-        <AlbumRoute key={"preview:" + previewId} id={previewId} preview canLabel={currentUser.role === "admin"} viewerId={currentUser.id} />
+        <AlbumRoute key={"preview:" + previewId} id={previewId} preview isAdmin={currentUser.role === "admin"} viewerId={currentUser.id} />
       ) : albumId ? (
-        <AlbumRoute key={albumId} id={albumId} canLabel={currentUser.role === "admin"} viewerId={currentUser.id} />
+        <AlbumRoute key={albumId} id={albumId} isAdmin={currentUser.role === "admin"} viewerId={currentUser.id} />
       ) : page === "upload" ? (
         <UploadRoute />
       ) : page === "photos" ? (
         <PhotosRoute />
       ) : (
-        <AlbumListRoute canLabel={currentUser.role === "admin"} viewerId={currentUser.id} />
+        <AlbumListRoute viewerId={currentUser.id} />
       )}
       </main>
     </div>

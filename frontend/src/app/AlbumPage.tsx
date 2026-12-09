@@ -10,7 +10,7 @@ import { PhotoGallery } from "./PhotoGallery.tsx"
 import { SimilarPhotos } from "./SimilarPhotos.tsx"
 import { AlbumSharing } from "./AlbumSharing.tsx"
 
-export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onReorder, onAdd, onPhotosChanged, onRotate, onGrade, onSaveDetails, onSaveAlbumGrade, onCrop, owner = true }: {
+export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onReorder, onAdd, onPhotosChanged, onRotate, onGrade, onSaveDetails, onSaveAlbumGrade, onCrop, owner = true, canManageAccess = false }: {
   album: Album
   photos?: Photo[]
   library?: Photo[] | null
@@ -25,6 +25,7 @@ export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onR
   onSaveAlbumGrade?: (grading: ColorGrading) => Promise<void>
   onCrop?: (photo: Photo, crop: Crop) => Promise<void>
   owner?: boolean
+  canManageAccess?: boolean
 }) {
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState(album.title)
@@ -70,7 +71,7 @@ export function AlbumPage({ album, photos = [], library, onRemove, onUpdate, onR
       <h2>{album.title}</h2>
       {album.description && <p>{album.description}</p>}
       {!owner && <p>Shared album. You can add photos and edit your own uploads.</p>}
-      {onUpdate && <AlbumSharing albumId={album.id} />}
+      {canManageAccess && <AlbumSharing albumId={album.id} />}
       {owner && <div className="photo-tools">
         <DuplicatePhotos albumId={album.id} onPhotosChanged={onPhotosChanged} />
         <SimilarPhotos albumId={album.id} photos={photos} onPhotosChanged={onPhotosChanged} />

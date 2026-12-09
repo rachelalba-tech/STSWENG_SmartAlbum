@@ -3,7 +3,28 @@
     "id": "demo-user",
     "username": "test",
     "role": "admin",
+    "roleAssigned": true,
     "salt": "ddafa5416ab8b91e866ae86f71c7ca62",
     "passwordHash": "779b31fdedf3af8d52da9d1812d96f7e971ab8e41fd32c9bda24c48985f3115a7dc9c272464d76571e9b5c5f3f1c5fff4d2ed3dbaec32c3c0b986d376dbe7700"
+  },
+  {
+    "id": "7cbf5a86-220a-4551-a734-6e1212b710c8",
+    "username": "admin@gmail.com",
+    "email": "admin@gmail.com",
+    "name": "admin",
+    "role": "admin",
+    "roleAssigned": true,
+    "salt": "81f30309a0e24cf0d813773fceba131b",
+    "passwordHash": "60afecf57bd54d137be0c80557d5ca6cbcb93e5c2f58f317e75694187191740c5762636a8ef0f7a8646d6108bde71f6d481b377d01142a3c0963f44b704d2816"
+  },
+  {
+    "id": "f8235fe2-5d74-4f78-bcb9-e0efbedb6f5a",
+    "username": "user@gmail.com",
+    "email": "user@gmail.com",
+    "name": "user",
+    "role": "user",
+    "roleAssigned": true,
+    "salt": "baf1479087b09422489c6e55130dd6c4",
+    "passwordHash": "1092acdad5d02bc46c809c6d6966768679a21a56d023a75b7344225e3140de5f10cb9bcb1dac93599c85bca16985e7a0995e64416dad9a6a593aac23c775effc"
   }
 ]
