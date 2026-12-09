@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { expect, test, vi } from "vitest"
 import type { Album, Photo } from "../src/app/api.ts"
+import App from "../src/app/App.tsx"
 import { PhotoGallery } from "../src/app/PhotoGallery.tsx"
 
 const photos: Photo[] = [
@@ -244,4 +245,23 @@ test("single view shows image name and album membership above the gray frame and
   fireEvent.click(screen.getByRole("button", { name: "Next photo" }))
   expect(meta.textContent).toContain("Third photo")
   expect(meta.textContent).toContain("Albums: Opening ceremony, Reception")
+})
+
+test("photos tab single view shows the crop editor", async () => {
+  window.location.hash = "#/photos"
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url.endsWith("/api/session")) return new Response(JSON.stringify({ id: "u1", username: "test", role: "user" }))
+    if (url.endsWith("/api/photos")) return new Response(JSON.stringify([photos[0]]))
+    if (url.endsWith("/api/albums")) return new Response("[]")
+    return new Response("[]")
+  }))
+  try {
+    render(<App />)
+    fireEvent.click(await screen.findByRole("button", { name: "Open First photo" }))
+    fireEvent.click(screen.getByRole("button", { name: "Crop photo" }))
+    expect(screen.getByRole("form", { name: "Crop photo" })).toBeTruthy()
+  } finally {
+    window.location.hash = ""
+    vi.unstubAllGlobals()
+  }
 })

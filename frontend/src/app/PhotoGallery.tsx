@@ -348,7 +348,7 @@ export function PhotoGallery({
                 type="button"
                 className={`pg-view-button${view === "recommendations" ? " is-active" : ""}`}
                 aria-pressed={view === "recommendations"}
-                disabled={analysisLoading}
+                disabled={analysisLoading || savingRotation || savingGrading || cropping}
                 onClick={() => {
                   setView("recommendations")
                   void runRecommendations()

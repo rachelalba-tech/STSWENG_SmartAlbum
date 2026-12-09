@@ -63,7 +63,7 @@ Planned parts (from `PROPOSAL.md`): web front end, back-end server, photo analys
   Album color grading (US #20) saves a non-destructive look through `PATCH /api/albums/:id/grade`.
   The look applies to that album's photos, saved-collage preview, and rendered downloads, not the
   library originals or other albums. Reset returns the album to its original look.
-  Album single view also supports cropping static photos with keyboard-accessible edge controls
+  Single view in both the gallery and albums also supports cropping static photos with keyboard-accessible edge controls
   and an in-place preview (US #16). Saving replaces the library image and all owned copies.
   Single view also edits each photo's title/caption (PR #43; US #18); the grid and single view
   display the caption. `PATCH /api/photos/:id` updates all owned memberships of that upload.

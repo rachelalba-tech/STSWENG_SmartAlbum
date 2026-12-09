@@ -188,6 +188,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 /* Shared controls (button styles) */
 .am-btn, .pu-btn, .app-account button, .login-form button, .pg-empty a,
 .album > button, .album-toolbar > button, .album form button, .album fieldset button, .pg-single > button,
+.crop-editor button, .photo-details-form button,
 [role="alert"] button, .empty-state button {
   display: inline-flex;
   align-items: center;
@@ -208,6 +209,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .am-btn:hover:not(:disabled), .pu-btn:hover:not(:disabled), .app-account button:hover:not(:disabled),
 .album > button:hover:not(:disabled), .album-toolbar > button:hover:not(:disabled), .album form button:hover:not(:disabled),
 .album fieldset button:hover:not(:disabled), .pg-single > button:hover:not(:disabled),
+.crop-editor button:hover:not(:disabled), .photo-details-form button:hover:not(:disabled),
 [role="alert"] button:hover:not(:disabled) { background: var(--tint-soft); }
 
 /* Primary (filled accent blue) */
@@ -227,7 +229,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 
 /* Text inputs */
 .am-input, .am-textarea, .am-select, .pu-album select, .login-form input,
-.album form input:not([type="checkbox"]), .album form textarea {
+.album form input:not([type="checkbox"]):not([type="range"]), .album form textarea {
   width: 100%;
   min-height: 42px;
   padding: 9px 14px;
@@ -432,12 +434,25 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .pg-caption { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .photo-details-form { display: grid; gap: 8px; width: min(100%, 480px); text-align: left; }
 .photo-details-form label { display: grid; gap: 4px; }
-.crop-editor { width: min(100%, 520px); }
+.pg-single .crop-editor { display: flex; flex-direction: column; align-items: stretch; gap: 12px; width: min(100%, 520px); }
 .crop-preview { position: relative; overflow: hidden; width: fit-content; max-width: 100%; margin: 0 auto; }
 .crop-preview img { display: block; max-width: 100%; max-height: 420px; }
 .crop-preview span { position: absolute; box-shadow: 0 0 0 1000px rgb(0 0 0 / 60%); border: 2px solid white; }
-.crop-editor fieldset { display: grid; gap: 8px; text-align: left; }
-.crop-editor label { display: grid; grid-template-columns: 90px 1fr 40px; gap: 8px; align-items: center; }
+.crop-editor fieldset {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  text-align: left;
+}
+.crop-editor fieldset legend { padding: 0 6px; font-size: 13px; font-weight: 600; }
+.pg-single .crop-editor label { display: grid; grid-template-columns: 90px 1fr 40px; gap: 8px; align-items: center; margin: 0; font-size: 13px; }
+.pg-single .crop-editor label > input[type="range"] { margin: 0; accent-color: var(--accent); }
+.crop-editor > p { color: var(--muted); font-size: 13px; }
+.crop-editor-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .pg-single-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pg-single-album { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .pg-stage {
@@ -611,6 +626,32 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .album-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
 .album-nav h3 { color: var(--accent-deep)}
 .album-toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+.album-access { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; width: 100%; }
+.album-access-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(560px, 100%);
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  text-align: left;
+}
+.album-access-panel > p { color: var(--muted); font-size: 13px; }
+.album-access-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.album-access-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--tint-soft);
+  font-size: 13px;
+}
 .album form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; width: min(560px, 100%); }
 .album form label { flex: 1 1 100%; margin: 0; }
 .album form label > :is(input, textarea) { margin-top: 6px; }

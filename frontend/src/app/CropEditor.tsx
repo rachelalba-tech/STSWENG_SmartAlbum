@@ -39,8 +39,10 @@ export function CropEditor({ photo, onSave, onClose }: {
       </fieldset>
       <p>Saving replaces the image in your library and other albums and removes embedded metadata.</p>
       {error && <p role="alert">{error}</p>}
-      <button disabled={saving || !ready || !changed}>{saving ? "Cropping…" : "Save crop"}</button>{" "}
-      <button type="button" disabled={saving} onClick={onClose}>Cancel crop</button>
+      <div className="crop-editor-actions">
+        <button disabled={saving || !ready || !changed}>{saving ? "Cropping…" : "Save crop"}</button>
+        <button type="button" disabled={saving} onClick={onClose}>Cancel crop</button>
+      </div>
     </form>
   )
 }
