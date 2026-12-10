@@ -75,6 +75,11 @@ test("opened empty album uses the album-specific empty state", () => {
   expect(screen.getByText("Upload photos to this album and they will appear here.")).toBeTruthy()
 })
 
+test("opened album styles the manage album access button consistently", () => {
+  render(<AlbumPage album={albums[0]} photos={photos} onUpdate={async () => {}} />)
+  expect(screen.getByRole("button", { name: "Manage album access" }).className).toContain("am-btn")
+})
+
 test("reads the album id from the hash", () => {
   expect(albumIdFromHash("#/albums/opening")).toBe("opening")
   expect(albumIdFromHash("#/albums/a%20b")).toBe("a b")

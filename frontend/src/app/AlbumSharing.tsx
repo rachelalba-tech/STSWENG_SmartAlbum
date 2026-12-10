@@ -21,12 +21,12 @@ export function AlbumSharing({ albumId }: { albumId: string }) {
     }
   }
 
-  return <section aria-label="Album access">
-    <button type="button" aria-expanded={open} disabled={pending} onClick={() => {
+  return <section className="album-access" aria-label="Album access">
+    <button type="button" className="am-btn" aria-expanded={open} disabled={pending} onClick={() => {
       setOpen(!open)
       if (!open) void change("GET")
     }}>Manage album access</button>
-    {open && <>
+    {open && <div className="album-access-panel">
       <p>Invited accounts can see this album and add their own photos. Each uploader keeps ownership of their originals.</p>
       <p>Sign-up emails are not verified. Confirm the account with the person before granting access to private photos.</p>
       <form onSubmit={(event) => {
@@ -40,10 +40,10 @@ export function AlbumSharing({ albumId }: { albumId: string }) {
       {pending && <p role="status">Updating album access…</p>}
       {error && <p role="alert">{error} {!members && <button type="button" onClick={() => void change("GET")} disabled={pending}>Retry</button>}</p>}
       {members?.length === 0 && <p>No contributors yet.</p>}
-      {members && members.length > 0 && <ul>{members.map((member) => <li key={member}>
-        {member}{" "}<button type="button" disabled={pending} aria-label={`Revoke access for ${member}`}
+      {members && members.length > 0 && <ul className="album-access-list">{members.map((member) => <li key={member}>
+        <span>{member}</span>{" "}<button type="button" className="am-btn am-btn--danger" disabled={pending} aria-label={`Revoke access for ${member}`}
           onClick={() => void change("DELETE", member)}>Revoke access</button>
       </li>)}</ul>}
-    </>}
+    </div>}
   </section>
 }

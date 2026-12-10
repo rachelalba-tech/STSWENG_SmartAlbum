@@ -359,6 +359,9 @@ function PhotosRoute() {
       }} onSaveGrading={async (photo, grading) => {
         const saved = await saveGradedPhoto(photo, grading)
         setPhotos((prev) => (prev ? replaceRotatedPhoto(prev, photo.src, saved) : prev))
+      }} onCrop={async (photo, crop) => {
+        const saved = await saveCroppedPhoto(photo, crop)
+        setPhotos((prev) => (prev ? replaceRotatedPhoto(prev, photo.src, saved) : prev))
       }} onSaveDetails={async (photo, title, description) => {
         const saved = await savePhotoDetails(photo.id, title, description)
         setPhotos((prev) => prev ? replacePhotoDetails(prev, photo.src, saved) : prev)
